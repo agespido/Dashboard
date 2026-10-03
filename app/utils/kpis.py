@@ -36,18 +36,30 @@ def show_kpis(df, date):
 		None
 	"""
 	# Define the KPIs you want to display
-	kpi_names = ['Total', 'MA 12m', 'Debt']
+	kpi_names = ['Total', 'MA 12m', 'Debt', 'ATH']  # Include ATH in the KPI list
 
 	# Get the KPI values
-	kpis = get_assets(df, kpi_names, date)
-	kpis_1 = get_assets(df, kpi_names, date - 1) if date > 0 else {'Total': 0, 'MA 12m': 0, 'Debt': 0}
+	kpis = get_assets(df, kpi_names[:-1], date)  # Exclude ATH for normal KPIs
+	kpis_1 = get_assets(df, kpi_names[:-1], date - 1) if date > 0 else {'Total': 0, 'MA 12m': 0, 'Debt': 0}
+
+	# Calculate ATH and distance to ATH
+	ath_value = df['Total'].max()  # Get the all-time high value
+	current_value = df['Total'].iloc[date]  # Get the current value
+
+	# Add ATH values to the KPI dictionary
+	kpis['ATH'] = ath_value
+	kpis_1['ATH'] = (ath_value - current_value) + ath_value  # Magic to show the difference to ATH in the KPI container
 
 	# Display the KPIs
 	for kpi_name in kpi_names:
 		kpi_value = kpis.get(kpi_name, None)
 		kpi_value_1 = kpis_1.get(kpi_name, None)
+
+		# Format the KPI values
 		formatted_value = format_kpi_value(kpi_value)
 		formatted_diff = format_kpi_value(kpi_value - kpi_value_1)
+
+		# Display the KPI using Streamlit
 		with st.container(border=True):
 			st.metric(kpi_name, formatted_value, formatted_diff)
 

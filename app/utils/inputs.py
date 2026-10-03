@@ -1,44 +1,59 @@
 import streamlit as st
 from datetime import datetime, timedelta
+import pandas as pd
 
 def get_monthly_expenses_from_slider():
-	# Slider with values from 0 to 3000 €
+	# Slider with values from 0 to 3000 â‚¬
 	monthly_expenses = st.slider('Monthly expenses', 0, 3000, 1000, step=50)
 	return monthly_expenses if monthly_expenses > 0 else 1
 
 def get_date_from_slider(df):
 	"""
-	Interacts with a Streamlit slider widget to allow users to select a date within a specified range.
+	Creates a Streamlit slider to select a date from a DataFrame and returns the index of the selected date.
 
 	Args:
-		df (pd.DataFrame): The DataFrame containing date information.
+		df (pd.DataFrame): DataFrame containing the dates.
 
 	Returns:
 		int: The row index corresponding to the selected date.
 	"""
-	# Dates to list
-	dates = df['Date'].tolist()
-	min_date = df['Date'].min()
-	max_date = df['Date'].max()
-
-	# Create a slider to select the date
-	date = st.slider(
-		"Select the date",
-		value=datetime(datetime.now().year, datetime.now().month, datetime.now().day),
-		step=timedelta(days=30),
-		min_value=min_date,
-		max_value=max_date,
-		format="YYYY-MM")
-
-	# Get the row number of the date (or the closest one if it does not exist)
 	try:
-		date_index = dates.index(date)
-	except ValueError:
-		date_index = -1
+		# Ensure the 'Date' column exists
+		if 'Date' not in df.columns:
+			raise ValueError("The column 'Date' does not exist in the DataFrame.")
 
-	if date_index == -1:
-		# Check the closest index to the given date
-		date = min(dates, key=lambda x: abs(x - date))
-		date_index = dates.index(date)
+		# Convert the 'Date' column to datetime format
+		df['Date'] = pd.to_datetime(df['Date'], errors='coerce')
+		if df['Date'].isnull().any():
+			raise ValueError("Some values in the 'Date' column could not be converted to datetime.")
 
-	return date_index
+		# Convert dates to a list of strings for display
+		date_labels = df['Date'].dt.strftime('%Y-%m-%d').tolist()
+
+		with st.container(border=True):
+			# Create a slider to select the index
+			selected_index = st.slider(
+				"Select the date",
+				min_value=0,
+				max_value=len(date_labels) - 1,
+				value=0,
+				step=1,
+				format=None  # No need for a specific format, as we handle labels manually
+			)
+
+			# Get the corresponding label for the selected index
+			selected_date_label = date_labels[selected_index]
+			selected_date_label = datetime.strptime(selected_date_label, '%Y-%m-%d').strftime('%m/%Y')
+			
+			# Print the selected date label (for debugging purposes)
+			st.metric("Selected date", selected_date_label)
+
+		# Return the index of the selected date
+		return selected_index
+
+	except ValueError as e:
+		st.error(f"Error: {e}")
+		return None
+	except Exception as e:
+		st.error(f"Unexpected error: {e}")
+		return None
