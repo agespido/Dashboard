@@ -2,6 +2,9 @@ import streamlit as st
 from datetime import datetime, timedelta
 from utils import *
 
+from utils.income_spending import display_income_spending_window
+
+
 def display_main_window(st, df):
 	# Create a two-column layout
 	col1, col2, col3 = st.columns([2, 3, 2])
@@ -84,13 +87,15 @@ def main():
 	df['Home Equity'] = abs(df['House']) - abs(df['Debt'])
 
 	# Create the dashboard with two windows
-	tab1, tab2, tab3 = st.tabs(["Main", "Forecast", "Add new record"])
+	tab1, tab2, tab3, tab4 = st.tabs(["Main", "Forecast", "Add new record", "Income vs. spending vs. investment"])
 	with tab1:
 		display_main_window(st, df)	
 	with tab2:
 		display_forecast_window(st, df)
 	with tab3:
 		display_new_record_window(st)
+	with tab4:
+		display_income_spending_window(st)
 
 if __name__ == '__main__':
 	main()
