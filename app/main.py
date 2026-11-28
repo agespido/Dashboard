@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 from utils import *
 
 from utils.income_spending import display_income_spending_window
+from utils.forecasting import MODEL_NAMES, forecast_net_worth
 
 
 def _style_wealth_chart(figure, height=390):
@@ -492,33 +493,211 @@ def display_main_window(st, df):
 				st.info("At least two snapshots are needed to analyze wealth changes.")
 
 def display_forecast_window(st, df):
-	# Three sliders for the ARIMA model in 3 columns
-	# col1, col2, col3 = st.columns(3)
-	# with col1:
-	# 	p = st.slider("Number of AR terms (p)", 0, 5, 1)
-	# with col2:
-	# 	d = st.slider("Number of Differences (d)", 0, 2, 1)
-	# with col3:
-	# 	q = st.slider("Number of MA terms (q)", 0, 5, 1)
-	# df_forecast, aic, bic = total_asset_forecast_line_chart(df, p, d, q)
-	# col1, col2, col3 = st.columns(3)
-	# with col1:
-	# 	with st.container(border=True):
-	# 		forecast_1y = df_forecast['predicted_assets'].iloc[-1]
-	# 		current_nw = df['Total'].iloc[-1]
-	# 		diff = forecast_1y - current_nw
-	# 		st.metric("In one year you will have", format_kpi_value(forecast_1y), format_kpi_value(diff))
-	# with col2:
-	# 	with st.container(border=True):
-	# 		str_value = f"{aic:,.2f}"
-	# 		str_value = str_value.replace(".", "|").replace(",", ".").replace("|", ",")
-	# 		st.metric("AIC: Akaike Information Criterion", "{}".format(str_value))
-	# with col3:
-	# 	with st.container(border=True):
-	# 		str_value = f"{bic:,.2f}"
-	# 		str_value = str_value.replace(".", "|").replace(",", ".").replace("|", ",")
-	# 		st.metric("BIC: Bayesian Information Criterion", "{}".format(str_value))
-	pass
+	st.markdown("## Net worth forecast lab")
+	st.caption(
+		"Compare trend-based scenarios, see how they performed on recent history, "
+		"and inspect the projected portfolio path."
+	)
+	settings, model_column = st.columns([1, 1.5])
+	with settings:
+		horizon = st.slider(
+			"Forecast horizon",
+			min_value=3,
+			max_value=36,
+			value=12,
+			step=3,
+			format="%d months",
+		)
+
+	try:
+		result = forecast_net_worth(df, horizon=horizon)
+	except ValueError as error:
+		st.warning(str(error))
+		return
+	except (ArithmeticError, FloatingPointError) as error:
+		st.error(f"The forecast could not be calculated: {error}")
+		return
+
+	metrics = result["metrics"].set_index("Model")
+	best_model = metrics.drop(index="Last value baseline")["RMSE"].idxmin()
+	with model_column:
+		selected_model = st.selectbox(
+			"Model to highlight",
+			options=list(MODEL_NAMES),
+			index=list(MODEL_NAMES).index(best_model),
+			help="Defaults to the model with the lowest RMSE on the held-out backtest.",
+		)
+
+	projection = result["projection"]
+	last_value = result["last_observed"]
+	projected_value = float(projection[selected_model].iloc[-1])
+	model_score = metrics.loc[selected_model]
+
+	summary = st.columns(4)
+	with summary[0]:
+		with st.container(border=True):
+			st.metric("Latest net worth", format_kpi_value(last_value))
+			st.caption(f"Observed · {result['last_date']:%b %Y}")
+	with summary[1]:
+		with st.container(border=True):
+			st.metric(
+				f"Projected in {horizon} months",
+				format_kpi_value(projected_value),
+				format_kpi_value(projected_value - last_value),
+			)
+			st.caption(selected_model)
+	with summary[2]:
+		with st.container(border=True):
+			st.metric("Backtest RMSE", format_kpi_value(model_score["RMSE"]))
+			st.caption(f"{result['holdout_months']} held-out months")
+	with summary[3]:
+		with st.container(border=True):
+			st.metric("Backtest sMAPE", f"{model_score['sMAPE (%)']:.1f}%")
+			st.caption("Symmetric percentage error")
+
+	st.info(
+		"These are scenarios based only on historical net-worth patterns. They do not "
+		"account for future contributions, withdrawals, property changes, or market shocks."
+	)
+
+	history = result["history"]
+	backtest = result["backtest"]
+	model_colors = {
+		"Linear regression": "#2563eb",
+		"Holt linear trend": "#8b5cf6",
+		"Last value baseline": "#94a3b8",
+	}
+
+	projection_chart = go.Figure()
+	projection_chart.add_trace(
+		go.Scatter(
+			x=history.index,
+			y=history.values,
+			name="Observed net worth",
+			mode="lines",
+			line={"color": "#334155", "width": 3},
+		)
+	)
+	for model_name in MODEL_NAMES:
+		projection_chart.add_trace(
+			go.Scatter(
+				x=projection["Date"],
+				y=projection[model_name],
+				name=model_name,
+				mode="lines",
+				line={
+					"color": model_colors[model_name],
+					"width": 4 if model_name == selected_model else 2,
+					"dash": "solid" if model_name == selected_model else "dash",
+				},
+			)
+		)
+	projection_chart.add_trace(
+		go.Scatter(
+			x=projection["Date"],
+			y=projection["Model consensus"],
+			name="Model consensus",
+			mode="lines",
+			line={"color": "#0f172a", "width": 2, "dash": "dot"},
+		)
+	)
+	projection_chart.add_shape(
+		type="line",
+		x0=result["last_date"],
+		x1=result["last_date"],
+		y0=0,
+		y1=1,
+		xref="x",
+		yref="paper",
+		line={"width": 1, "dash": "dot", "color": "#94a3b8"},
+	)
+	projection_chart.add_annotation(
+		x=result["last_date"],
+		y=1,
+		xref="x",
+		yref="paper",
+		text="Forecast starts",
+		showarrow=False,
+		xanchor="left",
+		yanchor="bottom",
+		font={"color": "#64748b", "size": 11},
+	)
+	projection_chart.update_layout(
+		title="Historical net worth and model scenarios",
+		hovermode="x unified",
+		yaxis_title="Net worth (€)",
+	)
+	_show_wealth_chart(st, projection_chart, height=500)
+
+	st.markdown("#### Held-out backtest")
+	st.caption(
+		f"Each forecast model was fit without the final {result['holdout_months']} months, "
+		"then recursively projected across that unseen period. Lower errors indicate a closer fit."
+	)
+	st.caption(
+		"Snapshots are reduced to each month's last recorded net worth. Missing months "
+		"between observations are linearly interpolated."
+	)
+
+	backtest_chart = go.Figure()
+	backtest_chart.add_trace(
+		go.Scatter(
+			x=backtest["Date"],
+			y=backtest["Actual"],
+			name="Actual",
+			mode="lines+markers",
+			line={"color": "#0f172a", "width": 3},
+			marker={"size": 7},
+		)
+	)
+	for name in [*MODEL_NAMES, "Last value baseline"]:
+		backtest_chart.add_trace(
+			go.Scatter(
+				x=backtest["Date"],
+				y=backtest[name],
+				name=name,
+				mode="lines",
+				line={
+					"color": model_colors[name],
+					"width": 2,
+					"dash": "dot" if name == "Last value baseline" else "solid",
+				},
+			)
+		)
+	backtest_chart.update_layout(
+		title="Predicted vs. actual net worth",
+		hovermode="x unified",
+		yaxis_title="Net worth (€)",
+	)
+
+	backtest_columns = st.columns([1.2, 1])
+	with backtest_columns[0]:
+		with st.container(border=True):
+			_show_wealth_chart(st, backtest_chart, height=420)
+	with backtest_columns[1]:
+		with st.container(border=True):
+			st.dataframe(
+				result["metrics"],
+				hide_index=True,
+				use_container_width=True,
+				column_config={
+					"MAE": st.column_config.NumberColumn(format="%.0f €"),
+					"RMSE": st.column_config.NumberColumn(format="%.0f €"),
+					"sMAPE (%)": st.column_config.NumberColumn(format="%.1f%%"),
+				},
+			)
+			st.caption("MAE and RMSE are measured in euros.")
+
+	with st.expander("Forecast values"):
+		st.dataframe(
+			projection[["Date", *MODEL_NAMES, "Model consensus"]],
+			hide_index=True,
+			use_container_width=True,
+			column_config={
+				name: st.column_config.NumberColumn(format="%.0f €")
+				for name in [*MODEL_NAMES, "Model consensus"]
+			},
+		)
 
 
 def main():

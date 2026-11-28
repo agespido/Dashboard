@@ -27,6 +27,12 @@ drawdown, wealth-composition and liquidity trends, debt-to-assets history, and
 the distribution of changes between snapshots. Annualized wealth growth is
 descriptive only and is not adjusted for deposits or withdrawals.
 
+The **Forecast** tab compares linear regression and Holt's linear-trend
+forecasts with a last-value baseline. Models are evaluated on a
+held-out historical period before forecasting the selected horizon. Projections
+are statistical scenarios based on recorded net-worth history and do not account
+for planned contributions, withdrawals, or future market events.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
