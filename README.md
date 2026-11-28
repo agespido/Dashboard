@@ -27,6 +27,12 @@ drawdown, wealth-composition and liquidity trends, debt-to-assets history, and
 the distribution of changes between snapshots. Annualized wealth growth is
 descriptive only and is not adjusted for deposits or withdrawals.
 
+The **Add new record** tab also manages accounts: add, rename, update type or
+currency metadata, and remove accounts. Renames update historical record labels;
+removing accounts preserves existing snapshots. Type changes affect future
+aggregate entries only, and balances are not automatically converted between
+currencies.
+
 The **Forecast** tab compares linear regression and Holt's linear-trend
 forecasts with a last-value baseline. Models are evaluated on a
 held-out historical period before forecasting the selected horizon. Projections
