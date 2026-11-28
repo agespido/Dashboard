@@ -22,7 +22,10 @@ This command will start a local web server and open the financial dashboard in y
 
 The **Main** tab opens on the latest wealth snapshot and includes net worth, assets,
 debt, financial-independence progress, a net-worth trend, asset composition, and
-changes by wealth component.
+changes by wealth component. Its advanced wealth section adds peak-to-trough
+drawdown, wealth-composition and liquidity trends, debt-to-assets history, and
+the distribution of changes between snapshots. Annualized wealth growth is
+descriptive only and is not adjusted for deposits or withdrawals.
 
 ## License
 

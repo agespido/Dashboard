@@ -33,6 +33,36 @@ def _show_wealth_chart(st, figure, height=390):
 	)
 
 
+def _build_wealth_analysis(history):
+	analysis = history.copy()
+	analysis["Peak net worth"] = analysis["Total"].cummax()
+	analysis["Drawdown"] = analysis["Total"] - analysis["Peak net worth"]
+	analysis["Drawdown (%)"] = (
+		analysis["Drawdown"].div(analysis["Peak net worth"].where(analysis["Peak net worth"] != 0)) * 100
+	)
+	analysis["Debt"] = analysis["Debt"].abs() if "Debt" in analysis else 0
+	analysis["Home equity"] = (
+		analysis["Home Equity"]
+		if "Home Equity" in analysis
+		else analysis.get("House", 0) - analysis["Debt"]
+	)
+	analysis["Liquid assets"] = sum(
+		(analysis[column].clip(lower=0) for column in ("Cash", "Stocks", "Crypto") if column in analysis),
+		start=pd.Series(0, index=analysis.index, dtype=float),
+	)
+	asset_components = [
+		column for column in ("Cash", "Stocks", "Crypto", "Home equity", "Blocked")
+		if column in analysis
+	]
+	analysis["Gross assets"] = analysis[asset_components].clip(lower=0).sum(axis=1)
+	analysis["Debt / assets (%)"] = (
+		analysis["Debt"].div(analysis["Gross assets"].where(analysis["Gross assets"] != 0)) * 100
+	)
+	analysis["Snapshot change"] = analysis["Total"].diff()
+	analysis["Snapshot change (%)"] = analysis["Total"].pct_change(fill_method=None) * 100
+	return analysis
+
+
 def display_main_window(st, df):
 	st.markdown("## Your net worth")
 	st.caption("A snapshot of your financial position, how it has changed, and what makes it up.")
@@ -297,6 +327,169 @@ def display_main_window(st, df):
 			use_container_width=True,
 			column_config={"Value": st.column_config.NumberColumn(format="%.2f €")},
 		)
+
+	st.markdown("#### Advanced wealth insights")
+	st.caption(
+		"Historical drawdowns, liquidity and wealth composition. Snapshot changes are "
+		"not investment returns: they can include savings, withdrawals and asset valuations."
+	)
+	analysis = _build_wealth_analysis(history)
+	valid_drawdowns = analysis["Drawdown (%)"].dropna()
+	max_drawdown = valid_drawdowns.min() if not valid_drawdowns.empty else 0
+	current_drawdown = (
+		analysis["Drawdown (%)"].iloc[-1]
+		if pd.notna(analysis["Drawdown (%)"].iloc[-1])
+		else 0
+	)
+	initial_net_worth = float(analysis["Total"].iloc[0])
+	elapsed_years = (
+		(analysis["Date"].iloc[-1] - analysis["Date"].iloc[0]).days / 365.25
+		if len(analysis) > 1
+		else 0
+	)
+	annualized_growth = None
+	if initial_net_worth > 0 and net_worth > 0 and elapsed_years > 0:
+		annualized_growth = ((net_worth / initial_net_worth) ** (1 / elapsed_years) - 1) * 100
+	snapshot_changes = analysis["Snapshot change"].dropna()
+	change_volatility = snapshot_changes.std() if len(snapshot_changes) > 1 else None
+	period_change = net_worth - initial_net_worth
+	period_change_pct = (
+		(net_worth / initial_net_worth - 1) * 100 if initial_net_worth != 0 else None
+	)
+	analysis_metrics = st.columns(4)
+	with analysis_metrics[0]:
+		with st.container(border=True):
+			st.metric("Net worth change", format_kpi_value(period_change))
+			st.caption(f"{period_change_pct:+.1f}% since {analysis['Date'].iloc[0]:%b %Y}" if period_change_pct is not None else "Percentage change unavailable")
+	with analysis_metrics[1]:
+		with st.container(border=True):
+			st.metric(
+				"Annualized wealth growth",
+				f"{annualized_growth:+.1f}%" if annualized_growth is not None else "—",
+			)
+			st.caption("CAGR; not adjusted for deposits or withdrawals")
+	with analysis_metrics[2]:
+		with st.container(border=True):
+			st.metric("Largest drawdown", f"{max_drawdown:.1f}%", delta_color="inverse")
+			st.caption(f"Current drawdown: {current_drawdown:.1f}% from peak")
+	with analysis_metrics[3]:
+		with st.container(border=True):
+			st.metric("Snapshot change volatility", format_kpi_value(change_volatility) if change_volatility is not None else "—")
+			st.caption("Standard deviation of wealth changes between snapshots")
+
+	drawdown_col, composition_col = st.columns([1, 1.25])
+	with drawdown_col:
+		with st.container(border=True):
+			drawdown_chart = go.Figure()
+			drawdown_chart.add_trace(
+				go.Scatter(
+					x=analysis["Date"],
+					y=analysis["Drawdown (%)"],
+					name="Drawdown",
+					mode="lines",
+					line={"color": "#ef4444", "width": 2},
+					fill="tozeroy",
+					fillcolor="rgba(239, 68, 68, 0.16)",
+					hovertemplate="%{x|%b %Y}<br>Below prior peak: %{y:.1f}%<extra></extra>",
+				)
+			)
+			drawdown_chart.update_layout(
+				title="Peak-to-trough drawdown",
+				yaxis_title="Below previous peak (%)",
+				yaxis_ticksuffix="%",
+				hovermode="x unified",
+			)
+			_show_wealth_chart(st, drawdown_chart, height=390)
+	with composition_col:
+		with st.container(border=True):
+			composition_columns = [
+				(column, label) for column, label in (
+					("Cash", "Cash"),
+					("Stocks", "Stocks"),
+					("Crypto", "Crypto"),
+					("Home equity", "Home equity"),
+					("Blocked", "Blocked"),
+				)
+				if column in analysis
+			]
+			composition = analysis[["Date"] + [column for column, _ in composition_columns]].melt(
+				id_vars="Date",
+				var_name="Component",
+				value_name="Value",
+			)
+			component_names = dict(composition_columns)
+			composition["Component"] = composition["Component"].map(component_names)
+			composition_chart = px.area(
+				composition,
+				x="Date",
+				y="Value",
+				color="Component",
+				groupnorm="",
+				title="Wealth composition over time",
+				color_discrete_map={
+					"Cash": "#14b8a6",
+					"Stocks": "#3b82f6",
+					"Crypto": "#8b5cf6",
+					"Home equity": "#f59e0b",
+					"Blocked": "#94a3b8",
+				},
+				labels={"Value": "Value (€)"},
+			)
+			composition_chart.update_layout(hovermode="x unified")
+			_show_wealth_chart(st, composition_chart, height=390)
+
+	liquidity_col, distribution_col = st.columns([1, 1.25])
+	with liquidity_col:
+		with st.container(border=True):
+			liquidity_chart = go.Figure()
+			liquidity_chart.add_trace(
+				go.Scatter(
+					x=analysis["Date"],
+					y=analysis["Liquid assets"],
+					name="Cash + stocks + crypto",
+					mode="lines",
+					line={"color": "#0ea5e9", "width": 3},
+					fill="tozeroy",
+					fillcolor="rgba(14, 165, 233, 0.12)",
+				)
+			)
+			liquidity_chart.add_trace(
+				go.Scatter(
+					x=analysis["Date"],
+					y=analysis["Debt"],
+					name="Debt",
+					mode="lines",
+					line={"color": "#ef4444", "width": 2},
+				)
+			)
+			liquidity_chart.update_layout(
+				title="Liquid assets vs. debt",
+				hovermode="x unified",
+				yaxis_title="Value (€)",
+			)
+			_show_wealth_chart(st, liquidity_chart, height=390)
+	with distribution_col:
+		with st.container(border=True):
+			change_history = analysis.dropna(subset=["Snapshot change"]).copy()
+			if not change_history.empty:
+				change_history["Direction"] = change_history["Snapshot change"].map(
+					lambda value: "Increase" if value >= 0 else "Decrease"
+				)
+				change_chart = px.histogram(
+					change_history,
+					x="Snapshot change",
+					color="Direction",
+					nbins=min(20, max(5, len(change_history) // 3)),
+					barmode="overlay",
+					opacity=0.78,
+					color_discrete_map={"Increase": "#10b981", "Decrease": "#ef4444"},
+					title="Distribution of snapshot changes",
+					labels={"Snapshot change": "Change in net worth (€)", "count": "Snapshots"},
+				)
+				change_chart.update_layout(hovermode="x")
+				_show_wealth_chart(st, change_chart, height=390)
+			else:
+				st.info("At least two snapshots are needed to analyze wealth changes.")
 
 def display_forecast_window(st, df):
 	# Three sliders for the ARIMA model in 3 columns
