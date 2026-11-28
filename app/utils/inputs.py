@@ -36,7 +36,7 @@ def get_date_from_slider(df):
 				"Select the date",
 				min_value=0,
 				max_value=len(date_labels) - 1,
-				value=0,
+				value=len(date_labels) - 1,
 				step=1,
 				format=None  # No need for a specific format, as we handle labels manually
 			)

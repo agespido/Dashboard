@@ -20,7 +20,10 @@ streamlit run main.py
 
 This command will start a local web server and open the financial dashboard in your default web browser. You can interact with the dashboard by selecting a date using the slider widget, which will update the charts and KPIs based on the selected date.
 
+The **Main** tab opens on the latest wealth snapshot and includes net worth, assets,
+debt, financial-independence progress, a net-worth trend, asset composition, and
+changes by wealth component.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
