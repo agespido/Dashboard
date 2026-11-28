@@ -15,14 +15,15 @@ pip install -r requirements.txt
 To run the financial dashboard, you can use the following command:
 
 ```bash
-streamlit run main.py
+streamlit run app/main.py
 ```
 
 This command will start a local web server and open the financial dashboard in your default web browser. You can interact with the dashboard by selecting a date using the slider widget, which will update the charts and KPIs based on the selected date.
 
 The **Main** tab opens on the latest wealth snapshot and includes net worth, assets,
 debt, financial-independence progress, a net-worth trend, asset composition, and
-changes by wealth component. Its advanced wealth section adds peak-to-trough
+changes by wealth component. It also includes a custom wealth-goal calculator and
+CSV export of the currently visible history. Its advanced wealth section adds peak-to-trough
 drawdown, wealth-composition and liquidity trends, debt-to-assets history, and
 the distribution of changes between snapshots. Annualized wealth growth is
 descriptive only and is not adjusted for deposits or withdrawals.
@@ -37,7 +38,9 @@ The **Forecast** tab compares linear regression and Holt's linear-trend
 forecasts with a last-value baseline. Models are evaluated on a
 held-out historical period before forecasting the selected horizon. Projections
 are statistical scenarios based on recorded net-worth history and do not account
-for planned contributions, withdrawals, or future market events.
+for planned contributions, withdrawals, or future market events. The interactive
+stress-test panel can layer a market shock and monthly net contributions onto a
+highlighted forecast.
 
 ## License
 

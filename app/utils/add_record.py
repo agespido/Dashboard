@@ -3,6 +3,7 @@ import json
 import os
 import re
 import tempfile
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -51,6 +52,9 @@ def save_to_json(file_path, data):
 
 def save_to_csv(file_path, data, today):
 	df = pd.read_csv(file_path)
+	dates = pd.to_datetime(df["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
+	if today in dates.values:
+		raise ValueError(f"A wealth snapshot already exists for {today}.")
 	new_row = {column: 0 for column in df.columns}
 	new_row["Date"] = today
 
@@ -243,9 +247,10 @@ def _display_account_manager(accounts, account_path, history_path):
 
 
 def display_new_record_window(st):
-	account_path = "database/account_list.json"
-	history_path = "database/data_record.json"
-	csv_path = "database/data.csv"
+	database_path = Path(__file__).resolve().parent.parent / "database"
+	account_path = str(database_path / "account_list.json")
+	history_path = str(database_path / "data_record.json")
+	csv_path = str(database_path / "data.csv")
 	try:
 		accounts = load_json(account_path)
 		_validate_accounts(accounts)
@@ -279,6 +284,9 @@ def display_new_record_window(st):
 
 	if submitted:
 		try:
+			history = _read_record_history(history_path)
+			if any(str(record.get("Date", "")) == today for record in history):
+				raise ValueError(f"A wealth snapshot already exists for {today}.")
 			save_to_csv(csv_path, record_accounts, today)
 			save_to_json(history_path, json_out_values)
 		except (OSError, ValueError, KeyError, pd.errors.ParserError) as error:

@@ -29,10 +29,27 @@ def asset_allocation_pie_chart(df, date):
 	# Create a DataFrame for the pie chart
 	pie_df = pd.DataFrame({'Asset': asset_allocation.keys(), 'Allocation': asset_allocation.values()})
 
-	# Create a native Streamlit pie chart using Plotly
 	st.write("Asset allocation")
-	fig = px.pie(pie_df, values='Allocation', names='Asset', color='Asset', color_discrete_map=color_discrete_map)
-	st.plotly_chart(fig)
+	fig = px.pie(
+		pie_df,
+		values="Allocation",
+		names="Asset",
+		color="Asset",
+		color_discrete_map=color_discrete_map,
+		hole=0.58,
+	)
+	fig.update_traces(
+		textposition="outside",
+		texttemplate="<b>%{label}</b><br>%{percent:.2%}",
+		hovertemplate="%{label}<br>%{value:,.2f} €<br>%{percent:.2%}<extra></extra>",
+		marker={"line": {"color": "white", "width": 2}},
+	)
+	fig.update_layout(
+		template="plotly_white",
+		margin={"l": 16, "r": 16, "t": 20, "b": 16},
+		legend={"orientation": "h", "y": -0.08, "x": 0.5, "xanchor": "center"},
+	)
+	st.plotly_chart(fig, use_container_width=True, config={"displaylogo": False})
 
 def balance_of_the_month_bar_chart(df, date):
 	"""
@@ -52,9 +69,9 @@ def balance_of_the_month_bar_chart(df, date):
 	df_balance_month['Mean'] = df_balance_month['Balance of the month'][1:].expanding().mean()
 
 	# Create an Altair bar chart for balance of the month
-	bars = alt.Chart(df_balance_month).mark_bar().encode(
-		x='Date',
-		y='Balance of the month',
+	bars = alt.Chart(df_balance_month).mark_bar(opacity=0.78).encode(
+		x=alt.X('Date:T', axis=alt.Axis(title=None, format='%b %Y')),
+		y=alt.Y('Balance of the month:Q', axis=alt.Axis(title='Balance (€)', format=',.2f')),
 		color=alt.condition(
 			alt.datum['Balance of the month'] > 0,
 			alt.value('#1ABC9C'),  # Green for positive values
@@ -133,11 +150,20 @@ def total_asset_forecast_line_chart(df, p, d, q):
 	# Prepare the line chart
 	fig = px.line(df_forecast, x='Date', y=['Total', 'predicted_assets'], 
 				  labels={'value': 'Assets', 'variable': 'Type'})
-	# Adjust the layout to the edge of the chart
-	fig.update_layout(margin=dict(l=0, r=0, t=0, b=0))
+	fig.update_layout(
+		template="plotly_white",
+		margin=dict(l=16, r=16, t=48, b=16),
+		hovermode="x unified",
+		legend={"orientation": "h", "y": 1.05, "x": 0},
+	)
+	fig.update_xaxes(showgrid=False, linecolor="#e2e8f0", tickformat="%b %Y")
+	fig.update_yaxes(gridcolor="#edf2f7", zeroline=False, tickformat=",.2f", title="Assets (€)")
 	
-	# Update the traces to include lines and markers
-	fig.update_traces(mode='lines+markers', marker=dict(size=5))
+	fig.update_traces(
+		mode='lines+markers',
+		marker=dict(size=6, line={"width": 1, "color": "white"}),
+		line={"width": 3},
+	)
 	fig.data[0].name = 'Real values'
 	fig.data[1].name = 'Predicted values'
 	fig.data[0].line.color = 'blue'

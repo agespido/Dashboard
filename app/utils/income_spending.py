@@ -244,6 +244,8 @@ def create_funds_flow_chart(summary):
 				"target": targets,
 				"value": values,
 				"color": links,
+				"customdata": [f"{value:,.2f}" for value in values],
+				"hovertemplate": "<b>%{source.label}</b> → <b>%{target.label}</b><br>%{customdata} €<extra></extra>",
 			},
 		)
 	)
@@ -262,17 +264,24 @@ def _style_chart(figure, height=380):
 		font={"family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", "color": "#334155"},
 		paper_bgcolor="rgba(0,0,0,0)",
 		plot_bgcolor="rgba(0,0,0,0)",
-		margin={"l": 12, "r": 12, "t": 82, "b": 20},
+		margin={"l": 16, "r": 18, "t": 82, "b": 22},
 		title={"font": {"size": 17, "color": "#0f172a"}, "x": 0.02, "y": 1, "xanchor": "left"},
-		legend={"orientation": "h", "y": 0.91, "x": 0, "title": None},
-		hoverlabel={"bgcolor": "#0f172a", "font": {"color": "white"}},
+		legend={"orientation": "h", "y": 0.96, "x": 0, "title": None,
+			"bgcolor": "rgba(255,255,255,0.82)", "borderwidth": 0},
+		hoverlabel={"bgcolor": "#0f172a", "font": {"color": "white", "size": 12}},
+		hovermode="x unified",
+		bargap=0.22,
 	)
-	figure.update_xaxes(showgrid=False, zeroline=False, linecolor="#e2e8f0")
+	figure.update_xaxes(showgrid=False, zeroline=False, linecolor="#e2e8f0",
+		showspikes=True, spikemode="across", spikesnap="cursor",
+		spikecolor="#94a3b8", spikethickness=1)
 	figure.update_yaxes(
 		gridcolor="#edf2f7",
 		zeroline=False,
 		linecolor="#e2e8f0",
-		tickformat=",.0f",
+		tickformat=",.2f",
+		showspikes=True, spikemode="across", spikesnap="cursor",
+		spikecolor="#94a3b8", spikethickness=1,
 	)
 	return figure
 
@@ -383,9 +392,18 @@ def display_income_spending_window(st):
 	for column, (label, amount, help_text) in zip(metric_columns, metrics):
 		with column:
 			with st.container(border=True):
-				st.metric(label, f"{amount:,.0f}{currency}")
+				st.metric(label, f"{amount:,.2f}{currency}")
 				st.caption(help_text)
 	st.caption(f"Period: {start_date:%d %b %Y} — {end_date:%d %b %Y}")
+	export_transactions = summary.copy()
+	export_transactions["Date"] = export_transactions["Date"].dt.strftime("%Y-%m-%d")
+	st.download_button(
+		"Download filtered transactions",
+		data=export_transactions.to_csv(index=False).encode("utf-8"),
+		file_name="filtered_transactions.csv",
+		mime="text/csv",
+		use_container_width=False,
+	)
 
 	monthly_count = max(len(monthly), 1)
 	average_income = income_total / monthly_count
@@ -411,7 +429,7 @@ def display_income_spending_window(st):
 			with st.container(border=True):
 				st.metric(
 					label,
-					f"{amount:.1f}%" if label == "Savings rate" else f"{amount:,.0f}{currency}",
+					f"{amount:.2f}%" if label == "Savings rate" else f"{amount:,.2f}{currency}",
 				)
 				st.caption(description)
 
@@ -427,9 +445,9 @@ def display_income_spending_window(st):
 			st.info("No income was recorded in this period, so a savings rate cannot be calculated.")
 		elif savings_rate < 0:
 			deficit = abs(income_total - spending_total - investment_total)
-			st.warning(f"Outflows exceeded income by {deficit:,.0f}{currency} across the selected period.")
+			st.warning(f"Outflows exceeded income by {deficit:,.2f}{currency} across the selected period.")
 		else:
-			st.success(f"You kept **{savings_rate:.1f}%** of income after spending and investing.")
+			st.success(f"You kept **{savings_rate:.2f}%** of income after spending and investing.")
 	with banner_columns[1]:
 		if top_category.empty or spending_total == 0:
 			st.info("No spending recorded in this period.")
@@ -437,11 +455,11 @@ def display_income_spending_window(st):
 			category_share = top_category.iloc[0] / spending_total * 100
 			st.info(
 				f"**{top_category.index[0]}** is your top spending category "
-				f"at {category_share:.1f}% of expenses."
+				f"at {category_share:.2f}% of expenses."
 			)
 	with banner_columns[2]:
 		if income_total:
-			st.info(f"Investments account for **{investment_rate:.1f}%** of income.")
+			st.info(f"Investments account for **{investment_rate:.2f}%** of income.")
 		else:
 			st.info("Investment rate is unavailable without recorded income.")
 
@@ -450,7 +468,7 @@ def display_income_spending_window(st):
 	left, right = st.columns(2)
 	with left:
 		with st.container(border=True):
-			_show_chart(st, px.bar(
+			monthly_bar = px.bar(
 				monthly,
 				x="Month",
 				y=["Income", "Spending", "Investment"],
@@ -462,10 +480,21 @@ def display_income_spending_window(st):
 					"Spending": "#e74c3c",
 					"Investment": "#3498db",
 				},
-			))
+			)
+			monthly_bar.update_traces(
+				marker={"line": {"width": 0.5, "color": "white"}},
+				texttemplate="%{y:,.2f}",
+				textposition="outside",
+				cliponaxis=False,
+			)
+			monthly_bar.update_layout(
+				xaxis={"tickformat": "%b %Y"},
+				uniformtext={"mode": "hide", "minsize": 8},
+			)
+			_show_chart(st, monthly_bar, height=380)
 	with right:
 		with st.container(border=True):
-			_show_chart(st, px.area(
+			monthly_area = px.area(
 				monthly,
 				x="Month",
 				y=["Income", "Spending", "Investment"],
@@ -476,7 +505,10 @@ def display_income_spending_window(st):
 					"Spending": "#e74c3c",
 					"Investment": "#3498db",
 				},
-			))
+			)
+			monthly_area.update_traces(line={"width": 2.5})
+			monthly_area.update_layout(xaxis={"tickformat": "%b %Y"})
+			_show_chart(st, monthly_area, height=380)
 
 	st.markdown("#### Spending breakdown")
 	st.caption("Investments are kept out of this view so you can focus on actual expenses.")
@@ -500,7 +532,7 @@ def display_income_spending_window(st):
 				)
 			spending_chart.update_traces(
 				text=spending_by_category["Amount"],
-				texttemplate="%{x:,.0f}",
+				texttemplate="%{x:,.2f}",
 				textposition="outside",
 				cliponaxis=False,
 				hovertemplate="%{y}<br>%{x:,.2f}<extra></extra>",
@@ -508,7 +540,7 @@ def display_income_spending_window(st):
 			spending_chart.update_layout(
 				showlegend=False,
 				coloraxis_showscale=False,
-				xaxis={"rangemode": "tozero", "tickformat": ",.0f"},
+				xaxis={"rangemode": "tozero", "tickformat": ",.2f", "title": "Amount"},
 				yaxis={"categoryorder": "array", "categoryarray": spending_by_category["Category"]},
 			)
 			_show_chart(
@@ -539,7 +571,12 @@ def display_income_spending_window(st):
 					"Investment": "#3498db",
 				},
 			)
-		annual_chart.update_traces(line={"width": 3}, marker={"size": 9})
+		annual_chart.update_traces(
+			line={"width": 3},
+			marker={"size": 9, "line": {"width": 1.5, "color": "white"}},
+			hovertemplate="%{x}<br>%{y:,.2f}<extra>%{fullData.name}</extra>",
+		)
+		annual_chart.update_layout(xaxis={"dtick": 1})
 		_show_chart(st, annual_chart, height=420)
 
 	metric_to_compare = st.selectbox(
@@ -578,7 +615,7 @@ def display_income_spending_window(st):
 		change_columns = ["Income change", "Spending change", "Investment change"]
 		change_values = year_change.iloc[1:][change_columns].to_numpy(dtype=float)
 		change_labels = [
-			[f"{value:+.0f}%" if pd.notna(value) else "—" for value in row]
+			[f"{value:+.2f}%" if pd.notna(value) else "—" for value in row]
 			for row in change_values
 		]
 		change_values = change_values.clip(-100, 100)
@@ -642,7 +679,10 @@ def display_income_spending_window(st):
 			pointpos=0,
 			marker={"size": 6, "opacity": 0.65},
 		)
-		distribution_chart.update_layout(showlegend=False)
+		distribution_chart.update_layout(
+			showlegend=False,
+			yaxis={"title": "Monthly amount", "zeroline": True, "zerolinecolor": "#94a3b8"},
+		)
 		_show_chart(st, distribution_chart, height=410)
 
 	monthly_statistics = (

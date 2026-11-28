@@ -1,4 +1,5 @@
 import streamlit as st
+from pathlib import Path
 from datetime import datetime, timedelta
 import pandas as pd
 import plotly.express as px
@@ -16,13 +17,20 @@ def _style_wealth_chart(figure, height=390):
 		font={"family": "Inter, -apple-system, BlinkMacSystemFont, sans-serif", "color": "#334155"},
 		paper_bgcolor="rgba(0,0,0,0)",
 		plot_bgcolor="rgba(0,0,0,0)",
-		margin={"l": 12, "r": 12, "t": 62, "b": 18},
+		margin={"l": 16, "r": 18, "t": 68, "b": 18},
 		title={"font": {"size": 17, "color": "#0f172a"}, "x": 0.02, "xanchor": "left"},
-		legend={"orientation": "h", "y": 1.08, "x": 0, "title": None},
-		hoverlabel={"bgcolor": "#0f172a", "font": {"color": "white"}},
+		legend={"orientation": "h", "y": 1.04, "x": 0, "title": None,
+			"bgcolor": "rgba(255,255,255,0.82)", "borderwidth": 0},
+		hoverlabel={"bgcolor": "#0f172a", "font": {"color": "white", "size": 12}},
+		hovermode="x unified",
+		bargap=0.28,
 	)
-	figure.update_xaxes(showgrid=False, zeroline=False, linecolor="#e2e8f0")
-	figure.update_yaxes(gridcolor="#edf2f7", zeroline=False, tickformat=",.0f")
+	figure.update_xaxes(showgrid=False, zeroline=False, linecolor="#e2e8f0",
+		fixedrange=False, showspikes=True, spikemode="across", spikesnap="cursor",
+		spikecolor="#94a3b8", spikethickness=1)
+	figure.update_yaxes(gridcolor="#edf2f7", zeroline=False, tickformat=",.2f",
+		fixedrange=False, showspikes=True, spikemode="across", spikesnap="cursor",
+		spikecolor="#94a3b8", spikethickness=1)
 	return figure
 
 
@@ -140,28 +148,52 @@ def display_main_window(st, df):
 				delta_color="inverse",
 			)
 			debt_ratio = debt / gross_assets * 100 if gross_assets else 0
-			st.caption(f"{debt_ratio:.1f}% of identified gross assets")
+			st.caption(f"{debt_ratio:.2f}% of identified gross assets")
 	with metrics[3]:
 		with st.container(border=True):
 			st.metric(
 				"Financial independence",
-				f"{financial_independence_months / 12:,.1f} years",
+				f"{financial_independence_months / 12:,.2f} years",
 				(
-					f"{financial_independence_change / 12:+,.1f} years"
+					f"{financial_independence_change / 12:+,.2f} years"
 					if financial_independence_change is not None
 					else None
 				),
 			)
-			st.caption(f"{financial_independence_months:,.0f} months at your selected expense level")
+			st.caption(f"{financial_independence_months:,.2f} months at your selected expense level")
 
 	progress = min(max(net_worth / fire_target, 0), 1) if fire_target else 0
 	progress_col, target_col = st.columns([2, 1])
 	with progress_col:
 		st.markdown("**Progress toward your FIRE target**")
-		st.progress(progress, text=f"{progress:.1%} of {format_kpi_value(fire_target)}")
+		st.progress(progress, text=f"{progress:.2%} of {format_kpi_value(fire_target)}")
 	with target_col:
 		remaining = max(fire_target - net_worth, 0)
 		st.metric("Remaining to target", format_kpi_value(remaining))
+
+	with st.expander("Plan a custom wealth goal", expanded=False):
+		goal_col, horizon_col = st.columns(2)
+		with goal_col:
+			goal_target = st.number_input(
+				"Target net worth",
+				min_value=0.0,
+				value=max(float(net_worth) * 1.25, 1000.0),
+				step=1000.0,
+				format="%.2f",
+			)
+		with horizon_col:
+			goal_months = st.number_input("Target horizon (months)", min_value=1, max_value=360, value=12, step=1)
+		goal_gap = max(goal_target - net_worth, 0)
+		required_monthly = goal_gap / goal_months
+		goal_progress = min(max(net_worth / goal_target, 0), 1) if goal_target else 0
+		goal_progress_col, goal_result_col = st.columns([2, 1])
+		with goal_progress_col:
+			st.progress(goal_progress, text=f"{goal_progress:.2%} of {format_kpi_value(goal_target)}")
+		with goal_result_col:
+			if goal_gap <= 0:
+				st.success("Goal already reached")
+			else:
+				st.metric("Required monthly growth", format_kpi_value(required_monthly), help="Net of deposits and withdrawals needed each month")
 
 	st.markdown("#### Net worth over time")
 	chart_col, allocation_col = st.columns([1.65, 1])
@@ -178,7 +210,7 @@ def display_main_window(st, df):
 					line={"color": "#2563eb", "width": 3},
 					fill="tozeroy",
 					fillcolor="rgba(37, 99, 235, 0.10)",
-					hovertemplate="%{x|%b %Y}<br>Net worth: %{y:,.0f} €<extra></extra>",
+					hovertemplate="%{x|%b %Y}<br>Net worth: %{y:,.2f} €<extra></extra>",
 				)
 			)
 			wealth_history.add_trace(
@@ -188,14 +220,16 @@ def display_main_window(st, df):
 					name="12-month average",
 					mode="lines",
 					line={"color": "#f59e0b", "width": 2, "dash": "dash"},
-					hovertemplate="%{x|%b %Y}<br>Average: %{y:,.0f} €<extra></extra>",
+					hovertemplate="%{x|%b %Y}<br>Average: %{y:,.2f} €<extra></extra>",
 				)
 			)
 			wealth_history.update_layout(
 				title="Net worth trend",
 				hovermode="x unified",
 				yaxis_title="Value (€)",
+				xaxis={"rangeslider": {"visible": False}, "tickformat": "%b %Y"},
 			)
+			wealth_history.update_traces(connectgaps=False)
 			_show_wealth_chart(st, wealth_history, height=440)
 	with allocation_col:
 		with st.container(border=True):
@@ -228,7 +262,7 @@ def display_main_window(st, df):
 					title="Asset composition",
 				)
 				treemap.update_traces(
-					texttemplate="<b>%{label}</b><br>%{value:,.0f} €<br>%{percentRoot:.0%}",
+					texttemplate="<b>%{label}</b><br>%{value:,.2f} €<br>%{percentRoot:.2%}",
 					hovertemplate="%{label}<br>%{value:,.2f} €<extra></extra>",
 				)
 				_show_wealth_chart(st, treemap, height=440)
@@ -253,7 +287,7 @@ def display_main_window(st, df):
 					continue
 				value = float(current[column])
 				old_value = float(previous[column]) if previous is not None else 0
-				change_data.append({"Component": label, "Change": value - old_value})
+				change_data.append({"Component": label, "Change": round(value - old_value, 2)})
 			if change_data:
 				component_change = px.bar(
 					pd.DataFrame(change_data).sort_values("Change"),
@@ -267,8 +301,19 @@ def display_main_window(st, df):
 					labels={"Change": "Change (€)", "Component": ""},
 				)
 				component_change.update_layout(coloraxis_showscale=False)
+				component_change.update_layout(
+					xaxis={
+						"zeroline": True,
+						"zerolinewidth": 2,
+						"zerolinecolor": "#94a3b8",
+						"tickformat": ",.2f",
+					},
+				)
 				component_change.update_traces(
-					hovertemplate="%{y}<br>%{x:+,.0f} €<extra></extra>"
+					texttemplate="%{x:+,.2f} €",
+					textposition="outside",
+					cliponaxis=False,
+					hovertemplate="%{y}<br>%{x:+,.2f} €<extra></extra>",
 				)
 				_show_wealth_chart(st, component_change, height=360)
 	with balance_col:
@@ -286,7 +331,7 @@ def display_main_window(st, df):
 							"#10b981" if value >= 0 else "#ef4444"
 							for value in balance["Balance of the month"]
 						],
-						hovertemplate="%{x|%b %Y}<br>Balance: %{y:,.0f} €<extra></extra>",
+						hovertemplate="%{x|%b %Y}<br>Balance: %{y:,.2f} €<extra></extra>",
 					)
 				)
 				balance_chart.add_trace(
@@ -302,7 +347,9 @@ def display_main_window(st, df):
 					title="Monthly balance & average",
 					hovermode="x unified",
 					yaxis_title="Value (€)",
+					xaxis={"tickformat": "%b %Y"},
 				)
+				balance_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
 				_show_wealth_chart(st, balance_chart, height=360)
 
 	with st.expander("Snapshot details"):
@@ -327,6 +374,15 @@ def display_main_window(st, df):
 			hide_index=True,
 			use_container_width=True,
 			column_config={"Value": st.column_config.NumberColumn(format="%.2f €")},
+		)
+		snapshot_export = history.copy()
+		snapshot_export["Date"] = pd.to_datetime(snapshot_export["Date"]).dt.strftime("%Y-%m-%d")
+		st.download_button(
+			"Download visible history as CSV",
+			data=snapshot_export.to_csv(index=False).encode("utf-8"),
+			file_name="wealth_history.csv",
+			mime="text/csv",
+			use_container_width=True,
 		)
 
 	st.markdown("#### Advanced wealth insights")
@@ -361,18 +417,18 @@ def display_main_window(st, df):
 	with analysis_metrics[0]:
 		with st.container(border=True):
 			st.metric("Net worth change", format_kpi_value(period_change))
-			st.caption(f"{period_change_pct:+.1f}% since {analysis['Date'].iloc[0]:%b %Y}" if period_change_pct is not None else "Percentage change unavailable")
+			st.caption(f"{period_change_pct:+.2f}% since {analysis['Date'].iloc[0]:%b %Y}" if period_change_pct is not None else "Percentage change unavailable")
 	with analysis_metrics[1]:
 		with st.container(border=True):
 			st.metric(
 				"Annualized wealth growth",
-				f"{annualized_growth:+.1f}%" if annualized_growth is not None else "—",
+				f"{annualized_growth:+.2f}%" if annualized_growth is not None else "—",
 			)
 			st.caption("CAGR; not adjusted for deposits or withdrawals")
 	with analysis_metrics[2]:
 		with st.container(border=True):
-			st.metric("Largest drawdown", f"{max_drawdown:.1f}%", delta_color="inverse")
-			st.caption(f"Current drawdown: {current_drawdown:.1f}% from peak")
+			st.metric("Largest drawdown", f"{max_drawdown:.2f}%", delta_color="inverse")
+			st.caption(f"Current drawdown: {current_drawdown:.2f}% from peak")
 	with analysis_metrics[3]:
 		with st.container(border=True):
 			st.metric("Snapshot change volatility", format_kpi_value(change_volatility) if change_volatility is not None else "—")
@@ -391,7 +447,7 @@ def display_main_window(st, df):
 					line={"color": "#ef4444", "width": 2},
 					fill="tozeroy",
 					fillcolor="rgba(239, 68, 68, 0.16)",
-					hovertemplate="%{x|%b %Y}<br>Below prior peak: %{y:.1f}%<extra></extra>",
+					hovertemplate="%{x|%b %Y}<br>Below prior peak: %{y:.2f}%<extra></extra>",
 				)
 			)
 			drawdown_chart.update_layout(
@@ -399,7 +455,9 @@ def display_main_window(st, df):
 				yaxis_title="Below previous peak (%)",
 				yaxis_ticksuffix="%",
 				hovermode="x unified",
+				xaxis={"tickformat": "%b %Y"},
 			)
+			drawdown_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
 			_show_wealth_chart(st, drawdown_chart, height=390)
 	with composition_col:
 		with st.container(border=True):
@@ -436,7 +494,15 @@ def display_main_window(st, df):
 				},
 				labels={"Value": "Value (€)"},
 			)
-			composition_chart.update_layout(hovermode="x unified")
+			composition_chart.update_layout(
+				hovermode="x unified",
+				xaxis={"tickformat": "%b %Y"},
+				uniformtext={"mode": "hide", "minsize": 10},
+			)
+			composition_chart.update_traces(
+				hovertemplate="%{x|%b %Y}<br>%{fullData.name}: %{y:,.2f} €<extra></extra>",
+				line={"width": 0.5},
+			)
 			_show_wealth_chart(st, composition_chart, height=390)
 
 	liquidity_col, distribution_col = st.columns([1, 1.25])
@@ -467,7 +533,9 @@ def display_main_window(st, df):
 				title="Liquid assets vs. debt",
 				hovermode="x unified",
 				yaxis_title="Value (€)",
+				xaxis={"tickformat": "%b %Y"},
 			)
+			liquidity_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
 			_show_wealth_chart(st, liquidity_chart, height=390)
 	with distribution_col:
 		with st.container(border=True):
@@ -487,7 +555,15 @@ def display_main_window(st, df):
 					title="Distribution of snapshot changes",
 					labels={"Snapshot change": "Change in net worth (€)", "count": "Snapshots"},
 				)
-				change_chart.update_layout(hovermode="x")
+				change_chart.update_layout(
+					hovermode="x unified",
+					xaxis={"title": "Change in net worth (€)", "zeroline": True, "zerolinewidth": 2, "zerolinecolor": "#94a3b8"},
+					bargap=0.08,
+				)
+				change_chart.update_traces(
+					opacity=0.72,
+					marker={"line": {"width": 0.5, "color": "white"}},
+				)
 				_show_wealth_chart(st, change_chart, height=390)
 			else:
 				st.info("At least two snapshots are needed to analyze wealth changes.")
@@ -506,7 +582,7 @@ def display_forecast_window(st, df):
 			max_value=36,
 			value=12,
 			step=3,
-			format="%d months",
+			format="%.2f months",
 		)
 
 	try:
@@ -552,8 +628,30 @@ def display_forecast_window(st, df):
 			st.caption(f"{result['holdout_months']} held-out months")
 	with summary[3]:
 		with st.container(border=True):
-			st.metric("Backtest sMAPE", f"{model_score['sMAPE (%)']:.1f}%")
+			st.metric("Backtest sMAPE", f"{model_score['sMAPE (%)']:.2f}%")
 			st.caption("Symmetric percentage error")
+
+	with st.expander("Scenario stress test", expanded=False):
+		shock_col, contribution_col = st.columns(2)
+		with shock_col:
+			shock = st.slider("Market shock", -50, 50, 0, 5, format="%.2f%%", key="forecast_market_shock")
+		with contribution_col:
+			monthly_contribution = st.number_input(
+				"Monthly net contribution",
+				min_value=-100000.0,
+				max_value=100000.0,
+				value=0.0,
+				step=100.0,
+				format="%.2f",
+				key="forecast_monthly_contribution",
+			)
+		scenario_value = projected_value * (1 + shock / 100) + monthly_contribution * horizon
+		scenario_gap = scenario_value - projected_value
+		scenario_cols = st.columns(2)
+		with scenario_cols[0]:
+			st.metric("Scenario in " + str(horizon) + " months", format_kpi_value(scenario_value), format_kpi_value(scenario_gap))
+		with scenario_cols[1]:
+			st.caption("Scenario combines a one-time market shock with steady monthly net contributions or withdrawals.")
 
 	st.info(
 		"These are scenarios based only on historical net-worth patterns. They do not "
@@ -626,6 +724,10 @@ def display_forecast_window(st, df):
 		title="Historical net worth and model scenarios",
 		hovermode="x unified",
 		yaxis_title="Net worth (€)",
+		xaxis={"tickformat": "%b %Y"},
+	)
+	projection_chart.update_traces(
+		hovertemplate="%{x|%b %Y}<br>%{y:,.2f} €<extra>%{fullData.name}</extra>",
 	)
 	_show_wealth_chart(st, projection_chart, height=500)
 
@@ -668,6 +770,10 @@ def display_forecast_window(st, df):
 		title="Predicted vs. actual net worth",
 		hovermode="x unified",
 		yaxis_title="Net worth (€)",
+		xaxis={"tickformat": "%b %Y"},
+	)
+	backtest_chart.update_traces(
+		hovertemplate="%{x|%b %Y}<br>%{y:,.2f} €<extra>%{fullData.name}</extra>",
 	)
 
 	backtest_columns = st.columns([1.2, 1])
@@ -681,9 +787,9 @@ def display_forecast_window(st, df):
 				hide_index=True,
 				use_container_width=True,
 				column_config={
-					"MAE": st.column_config.NumberColumn(format="%.0f €"),
-					"RMSE": st.column_config.NumberColumn(format="%.0f €"),
-					"sMAPE (%)": st.column_config.NumberColumn(format="%.1f%%"),
+					"MAE": st.column_config.NumberColumn(format="%.2f €"),
+					"RMSE": st.column_config.NumberColumn(format="%.2f €"),
+					"sMAPE (%)": st.column_config.NumberColumn(format="%.2f%%"),
 				},
 			)
 			st.caption("MAE and RMSE are measured in euros.")
@@ -694,7 +800,7 @@ def display_forecast_window(st, df):
 			hide_index=True,
 			use_container_width=True,
 			column_config={
-				name: st.column_config.NumberColumn(format="%.0f €")
+				name: st.column_config.NumberColumn(format="%.2f €")
 				for name in [*MODEL_NAMES, "Model consensus"]
 			},
 		)
@@ -711,8 +817,8 @@ def main():
 	st.set_page_config(layout="wide", page_title="My Money Dashboard", page_icon="💰")
 
 	# Load the data from an Excel file
-	xls_file = 'My_Money.xlsx'
-	df = get_excel_to_df(xls_file)
+	xls_file = Path(__file__).resolve().parent / 'My_Money.xlsx'
+	df = get_excel_to_df(str(xls_file))
 
 	# Add a column for the difference between the house value and the mortgage
 	df['Home Equity'] = abs(df['House']) - abs(df['Debt'])
