@@ -10,6 +10,7 @@ import streamlit as st
 
 
 ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt", "House", "Blocked")
+RAW_DATA_LEGACY_ACCOUNT_TYPES = {"B100": "Cash", "Binance": "Crypto"}
 
 
 def get_today_date():
@@ -59,35 +60,35 @@ def save_to_json(file_path, data):
 	_write_json(file_path, existing_data)
 
 
-def save_to_csv(file_path, data, today):
-	df = pd.read_csv(file_path)
-	dates = pd.to_datetime(df["Date"], errors="coerce").dt.strftime("%Y-%m-%d")
-	if today in dates.values:
-		raise ValueError(f"A wealth snapshot already exists for {today}.")
-	new_row = {column: 0 for column in df.columns}
-	new_row["Date"] = today
-
-	for account in data:
+def _account_type_totals(accounts, account_values, columns):
+	totals = {column: 0.0 for column in columns if column != "Date"}
+	for account in accounts:
 		account_type = account["type"]
 		if account_type == "Other":
 			account_type = "Blocked"
-		if account_type not in df.columns:
-			raise ValueError(
-				f"The '{account_type}' total column is missing from {file_path}. "
-				"Add the column before recording this account type."
-			)
-		new_row[account_type] += float(account["value"])
+		if account_type not in totals:
+			raise ValueError(f"The '{account_type}' total column is missing from the CSV.")
+		totals[account_type] += float(account_values.get(account["name"], 0))
+	return totals
 
+
+def _build_snapshot_row(accounts, account_values, snapshot_date, history, replace_last=False):
+	previous_history = history.iloc[:-1] if replace_last else history
+	new_row = {column: 0.0 for column in history.columns}
+	new_row["Date"] = snapshot_date
+	new_row.update(_account_type_totals(accounts, account_values, history.columns))
 	total_columns = ("Cash", "Stocks", "Crypto", "House", "Debt", "Blocked")
 	new_row["Total"] = round(sum(float(new_row[column]) for column in total_columns), 2)
 	new_row["Balance of the month"] = round(
-		new_row["Total"] - float(df.iloc[-1]["Total"]) if not df.empty else 0,
+		new_row["Total"] - float(previous_history.iloc[-1]["Total"])
+		if not previous_history.empty
+		else 0,
 		2,
 	)
 	new_row["MA 12m"] = (
 		pd.concat(
 			[
-				df["Balance of the month"].iloc[1:],
+				previous_history["Balance of the month"].iloc[1:],
 				pd.Series([new_row["Balance of the month"]]),
 			],
 			ignore_index=True,
@@ -96,6 +97,116 @@ def save_to_csv(file_path, data, today):
 		.mean()
 	)
 	new_row["MA 12m"] = round(float(new_row["MA 12m"]), 2)
+	return new_row
+
+
+def _write_snapshot_pair(csv_path, history_path, csv_history, records):
+	targets = (Path(csv_path), Path(history_path))
+	contents = (
+		csv_history.to_csv(index=False, float_format="%.2f", lineterminator="\n"),
+		json.dumps(records, ensure_ascii=False, indent=4) + "\n",
+	)
+	originals = {path: path.read_bytes() for path in targets}
+	temporary_paths = []
+	replaced_paths = []
+	try:
+		for target, content in zip(targets, contents):
+			with tempfile.NamedTemporaryFile("wb", dir=target.parent, delete=False) as temporary_file:
+				temporary_file.write(content.encode("utf-8"))
+			temporary_paths.append(Path(temporary_file.name))
+		for temporary_path, target in zip(temporary_paths, targets):
+			os.replace(temporary_path, target)
+			replaced_paths.append(target)
+	except OSError as error:
+		rollback_errors = []
+		for target in reversed(replaced_paths):
+			try:
+				with tempfile.NamedTemporaryFile("wb", dir=target.parent, delete=False) as temporary_file:
+					temporary_file.write(originals[target])
+				os.replace(temporary_file.name, target)
+			except OSError as rollback_error:
+				rollback_errors.append(f"{target}: {rollback_error}")
+		if rollback_errors:
+			raise OSError(
+				f"Could not update both snapshot files ({error}); rollback failed for "
+				+ "; ".join(rollback_errors)
+			) from error
+		raise
+	finally:
+		for temporary_path in temporary_paths:
+			if temporary_path.exists():
+				temporary_path.unlink()
+
+
+def _validate_latest_snapshot(history, csv_history):
+	if not history or csv_history.empty:
+		raise ValueError("There is no snapshot to edit.")
+	json_date = str(history[-1].get("Date", ""))
+	csv_date = pd.Timestamp(csv_history.iloc[-1]["Date"]).strftime("%Y-%m-%d")
+	if json_date != csv_date:
+		raise ValueError(
+			"The latest JSON and CSV snapshots have different dates; "
+			"resolve the mismatch before editing."
+		)
+
+
+def _update_latest_snapshot(
+	csv_path, history_path, accounts, records, csv_history, snapshot_date, account_values
+):
+	_validate_latest_snapshot(records, csv_history)
+	parsed_date = pd.to_datetime(snapshot_date, format="%Y-%m-%d", errors="coerce")
+	if pd.isna(parsed_date):
+		raise ValueError("Enter a valid snapshot date.")
+	if len(csv_history) > 1:
+		previous_date = pd.to_datetime(csv_history.iloc[-2]["Date"], format="%Y-%m-%d")
+		if parsed_date <= previous_date:
+			raise ValueError("The edited date must be later than the previous snapshot.")
+	other_dates = {str(record.get("Date", "")) for record in records[:-1]}
+	if snapshot_date in other_dates:
+		raise ValueError(f"A snapshot already exists for {snapshot_date}.")
+
+	record = {"Date": snapshot_date, **account_values}
+	formatted_record = _format_snapshot_values(record)
+	new_row = _build_snapshot_row(
+		accounts,
+		account_values,
+		snapshot_date,
+		csv_history,
+		replace_last=True,
+	)
+	updated_csv = csv_history.copy()
+	for column, value in new_row.items():
+		updated_csv.at[updated_csv.index[-1], column] = value
+	updated_records = [*records[:-1], formatted_record]
+	_write_snapshot_pair(csv_path, history_path, updated_csv, updated_records)
+
+
+def _delete_snapshot_at_index(csv_path, history_path, records, csv_history, index):
+	if len(records) != len(csv_history):
+		raise ValueError(
+			"JSON and CSV snapshot counts differ; resolve the mismatch before deleting."
+		)
+	if index < 0 or index >= len(records):
+		raise ValueError("The selected snapshot no longer exists.")
+	if len(records) <= 1 or len(csv_history) <= 1:
+		raise ValueError("The last remaining snapshot cannot be deleted.")
+	_write_snapshot_pair(
+		csv_path,
+		history_path,
+		csv_history.drop(csv_history.index[index]).reset_index(drop=True),
+		records[:index] + records[index + 1:],
+	)
+
+
+def save_to_csv(file_path, data, today):
+	df = pd.read_csv(file_path)
+	dates = pd.to_datetime(df["Date"], format="%Y-%m-%d", errors="coerce")
+	if dates.isna().any():
+		raise ValueError(f"{file_path} contains invalid dates.")
+	if today in dates.dt.strftime("%Y-%m-%d").values:
+		raise ValueError(f"A wealth snapshot already exists for {today}.")
+	account_values = {account["name"]: account["value"] for account in data}
+	new_row = _build_snapshot_row(data, account_values, today, df)
 	for column in df.columns:
 		if column != "Date":
 			df[column] = pd.to_numeric(df[column], errors="raise").astype(float)
@@ -378,3 +489,145 @@ def display_new_record_window(st):
 
 	st.divider()
 	_display_account_manager(accounts, account_path, history_path)
+
+
+def display_raw_data_window(st):
+	database_path = Path(__file__).resolve().parent.parent / "database"
+	account_path = database_path / "account_list.json"
+	history_path = database_path / "data_record.json"
+	csv_path = database_path / "data.csv"
+	try:
+		accounts = load_json(account_path)
+		_validate_accounts(accounts)
+		records = _read_record_history(str(history_path))
+		csv_history = pd.read_csv(csv_path)
+		csv_dates = pd.to_datetime(
+			csv_history["Date"], format="%Y-%m-%d", errors="coerce"
+		)
+		if csv_dates.isna().any():
+			raise ValueError(f"{csv_path} contains invalid dates.")
+		csv_history["Date"] = csv_dates.dt.strftime("%Y-%m-%d")
+	except (OSError, json.JSONDecodeError, pd.errors.ParserError, ValueError) as error:
+		st.error(f"Could not load raw snapshot data: {error}")
+		return
+
+	st.markdown("## Raw data")
+	st.caption(
+		"Only the latest snapshot can be edited. Edit account balances here; its "
+		"CSV totals will be recalculated from the configured account types. Any "
+		"snapshot can be deleted from both files."
+	)
+	display_history = csv_history.copy()
+	display_history.insert(1, "JSON date", [str(record.get("Date", "")) for record in records])
+	st.dataframe(
+		display_history,
+		hide_index=True,
+		use_container_width=True,
+		column_config={
+			column: st.column_config.NumberColumn(format="%.2f")
+			for column in display_history.columns
+			if column not in ("Date", "JSON date")
+		},
+	)
+	if not records or csv_history.empty:
+		st.info("There are no snapshots to edit.")
+		return
+	if len(records) != len(csv_history):
+		st.error("Snapshot counts differ between files; raw editing is disabled until resolved.")
+		return
+	try:
+		_validate_latest_snapshot(records, csv_history)
+		latest_record = records[-1]
+		latest_date = pd.to_datetime(
+			latest_record["Date"], format="%Y-%m-%d", errors="raise"
+		).date()
+		configured_names = {account["name"] for account in accounts}
+		editor_accounts = [
+			*accounts,
+			*[
+				{"name": name, "type": account_type, "currency": "EUR"}
+				for name, account_type in RAW_DATA_LEGACY_ACCOUNT_TYPES.items()
+				if name in latest_record and name not in configured_names
+			],
+		]
+		account_names = {account["name"] for account in editor_accounts}
+		unconfigured_accounts = set(latest_record) - {"Date"} - account_names
+		if unconfigured_accounts:
+			raise ValueError(
+				"The latest snapshot contains accounts with no type mapping: "
+				+ ", ".join(sorted(unconfigured_accounts))
+			)
+		account_values = _latest_account_balances([latest_record], editor_accounts)
+	except (KeyError, ValueError) as error:
+		st.error(f"Could not prepare the latest snapshot for editing: {error}")
+		return
+
+	with st.form("raw_latest_snapshot_form"):
+		snapshot_date = st.date_input("Snapshot date", value=latest_date)
+		left, right = st.columns(2)
+		for index, account in enumerate(editor_accounts):
+			column = left if index % 2 == 0 else right
+			with column:
+				account_values[account["name"]] = st.number_input(
+					f"{account['name']} · {account['type']} ({account['currency']})",
+					value=account_values.get(account["name"], 0.0),
+					format="%.02f",
+					key=f"raw_balance_{account['name']}",
+				)
+		save_changes = st.form_submit_button("Save changes", type="primary")
+
+	if save_changes:
+		try:
+			_update_latest_snapshot(
+				str(csv_path),
+				str(history_path),
+				editor_accounts,
+				records,
+				csv_history,
+				snapshot_date.isoformat(),
+				account_values,
+			)
+		except (OSError, ValueError, KeyError) as error:
+			st.error(f"Could not update the latest snapshot: {error}")
+		else:
+			st.success("The latest snapshot was updated in both data files.")
+			st.rerun()
+
+	st.divider()
+	selected_index = st.selectbox(
+		"Snapshot to delete",
+		options=range(len(records)),
+		index=len(records) - 1,
+		format_func=lambda index: (
+			f"CSV {csv_history.iloc[index]['Date']} · "
+			f"JSON {records[index].get('Date', '')}"
+		),
+	)
+	selected_csv_date = csv_history.iloc[selected_index]["Date"]
+	selected_json_date = records[selected_index].get("Date", "")
+	st.warning(
+		f"Deleting CSV {selected_csv_date} and JSON {selected_json_date} removes "
+		"the corresponding row at this position from both files."
+	)
+	confirm_delete = st.checkbox(
+		"Confirm deletion of the selected snapshot.",
+		key=f"confirm_delete_snapshot_{selected_index}",
+	)
+	if st.button(
+		"Delete selected snapshot",
+		disabled=not confirm_delete,
+		key=f"delete_snapshot_{selected_index}",
+	):
+		try:
+			_delete_snapshot_at_index(
+				str(csv_path),
+				str(history_path),
+				records,
+				csv_history,
+				selected_index,
+			)
+		except (OSError, ValueError) as error:
+			st.error(f"Could not delete the selected snapshot: {error}")
+		else:
+			st.success("The selected snapshot was deleted from both data files.")
+			st.rerun()

@@ -38,6 +38,11 @@ removing accounts preserves existing snapshots. Type changes affect future
 aggregate entries only, and balances are not automatically converted between
 currencies.
 
+The **Raw data** tab edits the latest snapshot and can delete any selected
+snapshot from both the account history JSON and aggregate CSV. Older snapshots
+are read-only because the JSON history does not retain historical account-type
+classifications.
+
 The **Forecast** tab compares linear regression and Holt's linear-trend
 forecasts with a last-value baseline. Models are evaluated on a
 held-out historical period before forecasting the selected horizon. Projections

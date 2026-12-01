@@ -823,8 +823,10 @@ def main():
 	# Add a column for the difference between the house value and the mortgage
 	df['Home Equity'] = abs(df['House']) - abs(df['Debt'])
 
-	# Create the dashboard with two windows
-	tab1, tab2, tab3, tab4 = st.tabs(["Main", "Forecast", "Add new record", "Income vs. spending vs. investment"])
+	# Create the dashboard tabs
+	tab1, tab2, tab3, tab4, tab5 = st.tabs(
+		["Main", "Forecast", "Add new record", "Raw data", "Income vs. spending vs. investment"]
+	)
 	with tab1:
 		display_main_window(st, df)	
 	with tab2:
@@ -832,6 +834,8 @@ def main():
 	with tab3:
 		display_new_record_window(st)
 	with tab4:
+		display_raw_data_window(st)
+	with tab5:
 		display_income_spending_window(st)
 
 if __name__ == '__main__':
