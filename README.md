@@ -1,6 +1,10 @@
 # Financial Dashboard with Streamlit
 
-This project creates a financial dashboard using Streamlit, a Python library for building web applications. The dashboard reads financial data from an Excel file and displays key performance indicators (KPIs), asset allocation, and the evolution of assets over time.
+This project creates a financial dashboard using Streamlit, a Python library for building web applications. The dashboard reads wealth history from `app/database/data.csv` and displays key performance indicators (KPIs), asset allocation, and the evolution of assets over time.
+
+The CSV keeps the wealth-history columns `Date`, `Cash`, `Stocks`, `Crypto`,
+`House`, `Debt`, `Blocked`, `Total`, `Balance of the month`, and `MA 12m`.
+Snapshot entry updates the total, monthly balance, and trailing 12-snapshot mean.
 
 ## Installation
 

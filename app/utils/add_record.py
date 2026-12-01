@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 
-ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt")
+ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt", "House", "Blocked")
 
 
 def get_today_date():
@@ -39,6 +39,15 @@ def _write_json(file_path, data):
 		raise
 
 
+def _format_snapshot_values(data):
+	return {
+		key: value
+		if key == "Date"
+		else f"{float(str(value).replace(',', '.')):.2f}".replace(".", ",")
+		for key, value in data.items()
+	}
+
+
 def save_to_json(file_path, data):
 	if os.path.exists(file_path):
 		existing_data = load_json(file_path)
@@ -46,7 +55,7 @@ def save_to_json(file_path, data):
 			raise ValueError(f"{file_path} must contain a JSON list.")
 	else:
 		existing_data = []
-	existing_data.append(data)
+	existing_data.append(_format_snapshot_values(data))
 	_write_json(file_path, existing_data)
 
 
@@ -60,6 +69,8 @@ def save_to_csv(file_path, data, today):
 
 	for account in data:
 		account_type = account["type"]
+		if account_type == "Other":
+			account_type = "Blocked"
 		if account_type not in df.columns:
 			raise ValueError(
 				f"The '{account_type}' total column is missing from {file_path}. "
@@ -67,8 +78,29 @@ def save_to_csv(file_path, data, today):
 			)
 		new_row[account_type] += float(account["value"])
 
+	total_columns = ("Cash", "Stocks", "Crypto", "House", "Debt", "Blocked")
+	new_row["Total"] = round(sum(float(new_row[column]) for column in total_columns), 2)
+	new_row["Balance of the month"] = round(
+		new_row["Total"] - float(df.iloc[-1]["Total"]) if not df.empty else 0,
+		2,
+	)
+	new_row["MA 12m"] = (
+		pd.concat(
+			[
+				df["Balance of the month"].iloc[1:],
+				pd.Series([new_row["Balance of the month"]]),
+			],
+			ignore_index=True,
+		)
+		.tail(12)
+		.mean()
+	)
+	new_row["MA 12m"] = round(float(new_row["MA 12m"]), 2)
+	for column in df.columns:
+		if column != "Date":
+			df[column] = pd.to_numeric(df[column], errors="raise").astype(float)
 	df = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
-	df.to_csv(file_path, index=False)
+	df.to_csv(file_path, index=False, float_format="%.2f")
 
 
 def _validate_accounts(accounts):
@@ -283,6 +315,10 @@ def display_new_record_window(st):
 	except (OSError, json.JSONDecodeError, ValueError) as error:
 		st.error(f"Could not load balance suggestions: {error}")
 		return
+	if "House" not in balance_suggestions and os.path.exists(csv_path):
+		wealth_history = pd.read_csv(csv_path)
+		if "House" in wealth_history.columns and not wealth_history.empty:
+			balance_suggestions["House"] = float(wealth_history.iloc[-1]["House"])
 
 	st.markdown("## Add a wealth snapshot")
 	st.markdown("#### Record balances")

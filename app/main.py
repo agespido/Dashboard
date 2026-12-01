@@ -379,7 +379,7 @@ def display_main_window(st, df):
 		snapshot_export["Date"] = pd.to_datetime(snapshot_export["Date"]).dt.strftime("%Y-%m-%d")
 		st.download_button(
 			"Download visible history as CSV",
-			data=snapshot_export.to_csv(index=False).encode("utf-8"),
+			data=snapshot_export.to_csv(index=False, float_format="%.2f").encode("utf-8"),
 			file_name="wealth_history.csv",
 			mime="text/csv",
 			use_container_width=True,
@@ -816,9 +816,9 @@ def main():
 	# Set the page configuration
 	st.set_page_config(layout="wide", page_title="My Money Dashboard", page_icon="💰")
 
-	# Load the data from an Excel file
-	xls_file = Path(__file__).resolve().parent / 'My_Money.xlsx'
-	df = get_excel_to_df(str(xls_file))
+	# Load the wealth history from CSV
+	csv_file = Path(__file__).resolve().parent / "database" / "data.csv"
+	df = get_csv_to_df(str(csv_file))
 
 	# Add a column for the difference between the house value and the mortgage
 	df['Home Equity'] = abs(df['House']) - abs(df['Debt'])

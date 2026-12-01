@@ -1,38 +1,50 @@
 import pandas as pd
-import streamlit as st
 import warnings
 
 
 # Suppress all warnings
 warnings.filterwarnings("ignore")
 
-def get_excel_to_df(xls_file):
+DATA_COLUMNS = (
+	"Date",
+	"Cash",
+	"Stocks",
+	"Crypto",
+	"House",
+	"Debt",
+	"Blocked",
+	"Total",
+	"Balance of the month",
+	"MA 12m",
+)
+
+
+def get_csv_to_df(csv_file):
 	"""
-	Reads an Excel file and returns a cleaned Pandas DataFrame.
+	Reads wealth history from CSV and returns a cleaned Pandas DataFrame.
 
 	Args:
-		xls_file (str): Path to the Excel file.
+		csv_file (str): Path to the CSV file.
 
 	Returns:
-		pd.DataFrame: Cleaned DataFrame with modified date format, NaN values replaced by 0,
-					  and white spaces removed from column names.
+		pd.DataFrame: Cleaned DataFrame with parsed dates and numeric values.
 	"""
-	try:
-		df = pd.read_excel(xls_file)
-	except FileNotFoundError:
-		print("File does not exist")
-		st.error("File does not exist")
-		exit(1)
-
-	# Modify date to YYYY-MM-DD format
-	df['Date'] = pd.to_datetime(df['Date'], format='%Y-%m-%d', errors='coerce')
-	df = df.dropna(subset=['Date'])
-
-	# Replace all the NaN values with 0
-	df = df.fillna(0)
-
-	# Remove white spaces from column names
+	df = pd.read_csv(csv_file)
 	df.columns = df.columns.str.strip()
+	missing_columns = [column for column in DATA_COLUMNS if column not in df.columns]
+	if missing_columns:
+		raise ValueError(
+			f"{csv_file} is missing required columns: {', '.join(missing_columns)}."
+		)
+
+	df["Date"] = pd.to_datetime(df["Date"], format="%Y-%m-%d", errors="coerce")
+	if df["Date"].isna().any():
+		raise ValueError(f"{csv_file} contains invalid dates.")
+
+	for column in DATA_COLUMNS[1:]:
+		df[column] = pd.to_numeric(df[column], errors="coerce")
+		if df[column].isna().any():
+			raise ValueError(f"{csv_file} contains invalid values in '{column}'.")
 
 	return df
 
