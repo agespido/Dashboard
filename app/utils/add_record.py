@@ -10,7 +10,6 @@ import streamlit as st
 
 
 ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt", "House", "Blocked")
-RAW_DATA_LEGACY_ACCOUNT_TYPES = {"B100": "Cash", "Binance": "Crypto"}
 
 
 def get_today_date():
@@ -542,34 +541,53 @@ def display_raw_data_window(st):
 			latest_record["Date"], format="%Y-%m-%d", errors="raise"
 		).date()
 		configured_names = {account["name"] for account in accounts}
-		editor_accounts = [
-			*accounts,
-			*[
-				{"name": name, "type": account_type, "currency": "EUR"}
-				for name, account_type in RAW_DATA_LEGACY_ACCOUNT_TYPES.items()
-				if name in latest_record and name not in configured_names
-			],
-		]
-		account_names = {account["name"] for account in editor_accounts}
-		unconfigured_accounts = set(latest_record) - {"Date"} - account_names
-		if unconfigured_accounts:
-			raise ValueError(
-				"The latest snapshot contains accounts with no type mapping: "
-				+ ", ".join(sorted(unconfigured_accounts))
-			)
-		account_values = _latest_account_balances([latest_record], editor_accounts)
+		unconfigured_accounts = sorted(
+			set(latest_record) - {"Date"} - configured_names
+		)
+		account_values = _latest_account_balances(
+			[latest_record],
+			[*accounts, *[{"name": name} for name in unconfigured_accounts]],
+		)
 	except (KeyError, ValueError) as error:
 		st.error(f"Could not prepare the latest snapshot for editing: {error}")
 		return
 
 	with st.form("raw_latest_snapshot_form"):
 		snapshot_date = st.date_input("Snapshot date", value=latest_date)
+		unconfigured_account_types = {}
+		if unconfigured_accounts:
+			st.caption("Choose a type for each account not in the account configuration.")
+			for name in unconfigured_accounts:
+				unconfigured_account_types[name] = st.selectbox(
+					f"{name} · account type",
+					options=ACCOUNT_TYPES,
+					index=None,
+					placeholder="Choose an account type",
+					key=f"raw_account_type_{name}",
+				)
+		editor_accounts = [
+			*accounts,
+			*[
+				{
+					"name": name,
+					"type": unconfigured_account_types[name] or "Unassigned",
+					"currency": "EUR",
+				}
+				for name in unconfigured_accounts
+			],
+		]
 		left, right = st.columns(2)
 		for index, account in enumerate(editor_accounts):
 			column = left if index % 2 == 0 else right
 			with column:
+				account_type = account["type"]
+				type_label = (
+					"Choose type"
+					if account_type == "Unassigned"
+					else account_type
+				)
 				account_values[account["name"]] = st.number_input(
-					f"{account['name']} · {account['type']} ({account['currency']})",
+					f"{account['name']} · {type_label} ({account['currency']})",
 					value=account_values.get(account["name"], 0.0),
 					format="%.02f",
 					key=f"raw_balance_{account['name']}",
@@ -577,21 +595,31 @@ def display_raw_data_window(st):
 		save_changes = st.form_submit_button("Save changes", type="primary")
 
 	if save_changes:
-		try:
-			_update_latest_snapshot(
-				str(csv_path),
-				str(history_path),
-				editor_accounts,
-				records,
-				csv_history,
-				snapshot_date.isoformat(),
-				account_values,
+		unassigned_accounts = [
+			name
+			for name, account_type in unconfigured_account_types.items()
+			if account_type is None
+		]
+		if unassigned_accounts:
+			st.error(
+				"Choose an account type for: " + ", ".join(unassigned_accounts)
 			)
-		except (OSError, ValueError, KeyError) as error:
-			st.error(f"Could not update the latest snapshot: {error}")
 		else:
-			st.success("The latest snapshot was updated in both data files.")
-			st.rerun()
+			try:
+				_update_latest_snapshot(
+					str(csv_path),
+					str(history_path),
+					editor_accounts,
+					records,
+					csv_history,
+					snapshot_date.isoformat(),
+					account_values,
+				)
+			except (OSError, ValueError, KeyError) as error:
+				st.error(f"Could not update the latest snapshot: {error}")
+			else:
+				st.success("The latest snapshot was updated in both data files.")
+				st.rerun()
 
 	st.divider()
 	selected_index = st.selectbox(
