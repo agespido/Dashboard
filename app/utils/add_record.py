@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 
-ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other")
+ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt")
 
 
 def get_today_date():
@@ -98,6 +98,26 @@ def _read_record_history(file_path):
 	if not isinstance(history, list) or any(not isinstance(record, dict) for record in history):
 		raise ValueError(f"{file_path} must contain a list of record objects.")
 	return history
+
+
+def _latest_account_balances(history, accounts):
+	account_names = {account["name"] for account in accounts}
+	latest_balances = {}
+	for record in sorted(
+		history,
+		key=lambda item: str(item.get("Date", "")),
+		reverse=True,
+	):
+		for name in account_names - latest_balances.keys():
+			if name not in record or record[name] in (None, ""):
+				continue
+			try:
+				latest_balances[name] = float(str(record[name]).replace(",", "."))
+			except ValueError as error:
+				raise ValueError(
+					f"Invalid historical balance for account '{name}'."
+				) from error
+	return latest_balances
 
 
 def _display_account_manager(accounts, account_path, history_path):
@@ -257,27 +277,42 @@ def display_new_record_window(st):
 	except (OSError, json.JSONDecodeError, ValueError) as error:
 		st.error(f"Could not load account configuration: {error}")
 		return
+	try:
+		history = _read_record_history(history_path)
+		balance_suggestions = _latest_account_balances(history, accounts)
+	except (OSError, json.JSONDecodeError, ValueError) as error:
+		st.error(f"Could not load balance suggestions: {error}")
+		return
 
 	st.markdown("## Add a wealth snapshot")
 	st.markdown("#### Record balances")
 	st.caption(
 		"Enter each account's current balance. Accounts with the same type are "
 		"combined in the historical wealth totals. Currency is stored as metadata; "
-		"no foreign-exchange conversion is applied to balances."
+		"no foreign-exchange conversion is applied to balances. Enter debt balances "
+		"as negative values. Leave a field empty to keep its suggested last value; "
+		"enter 0 to record zero."
 	)
 	today = get_today_date()
 	json_out_values = {"Date": today}
 	record_accounts = []
-	with st.form("wealth_snapshot_form"):
+	with st.form("wealth_snapshot_form", clear_on_submit=True):
 		left, right = st.columns(2)
 		for index, account in enumerate(accounts):
 			column = left if index % 2 == 0 else right
 			with column:
-				value = st.number_input(
+				suggestion = balance_suggestions.get(account["name"])
+				entered_value = st.number_input(
 					f"{account['name']} · {account['type']} ({account['currency']})",
-					key=f"balance_{account['name']}",
+					key=f"balance_suggestion_{account['name']}",
 					format="%.02f",
+					value=None,
+					placeholder=(
+						f"{suggestion:.2f}" if suggestion is not None else None
+					),
 				)
+			value = suggestion if entered_value is None and suggestion is not None else entered_value
+			value = 0.0 if value is None else value
 			record_accounts.append({**account, "value": value})
 			json_out_values[account["name"]] = f"{value:.2f}".replace(".", ",")
 		submitted = st.form_submit_button("Save snapshot", type="primary")
