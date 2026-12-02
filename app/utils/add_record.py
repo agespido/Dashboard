@@ -8,6 +8,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from .data_backup import commit_and_push_database
+
 
 ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt", "House", "Blocked")
 
@@ -37,6 +39,10 @@ def _write_json(file_path, data):
 	except OSError:
 		os.unlink(temporary_path)
 		raise
+	commit_and_push_database(
+		Path(file_path).resolve().parent,
+		f"Update {Path(file_path).name}",
+	)
 
 
 def _format_snapshot_values(data):
@@ -135,6 +141,7 @@ def _write_snapshot_pair(csv_path, history_path, csv_history, records):
 		for temporary_path in temporary_paths:
 			if temporary_path.exists():
 				temporary_path.unlink()
+	commit_and_push_database(targets[0].parent, "Update snapshot data")
 
 
 def _validate_latest_snapshot(history, csv_history):
@@ -211,6 +218,7 @@ def save_to_csv(file_path, data, today):
 			df[column] = pd.to_numeric(df[column], errors="raise").astype(float)
 	df = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
 	df.to_csv(file_path, index=False, float_format="%.2f")
+	commit_and_push_database(Path(file_path).resolve().parent, "Update data.csv")
 
 
 def _validate_accounts(accounts):

@@ -13,6 +13,7 @@ docker run \
 	--rm \
 	--name dashboard \
 	-p 8501:8501 \
-	-v $(pwd)/app:/app \
+	-e GITHUB_TOKEN \
+	-v "$(pwd)/app:/app" \
 	dashboard
 exit 0
