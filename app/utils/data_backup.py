@@ -1,5 +1,4 @@
 import base64
-import json
 import os
 import re
 import subprocess
@@ -8,7 +7,6 @@ from urllib.parse import urlparse
 
 
 DATA_BACKUP_FILES = ("account_list.json", "data.csv", "data_record.json")
-BACKUP_CONFIG_FILE = "github_cfg.json"
 SUBMODULE_PATH = "app/database"
 
 
@@ -33,7 +31,7 @@ def _git_environment():
 	return environment
 
 
-def _run_git(database_path, *arguments, core_worktree=False):
+def _run_git(database_path, *arguments, core_worktree=False, commit_identity=False):
 	database_path = Path(database_path).resolve()
 	command = [
 		"git",
@@ -45,6 +43,13 @@ def _run_git(database_path, *arguments, core_worktree=False):
 	]
 	if core_worktree:
 		command[5:5] = ["-c", f"core.worktree={database_path}"]
+	if commit_identity:
+		command[5:5] = [
+			"-c",
+			"user.name=Dashboard Backup",
+			"-c",
+			"user.email=dashboard-backup@users.noreply.github.com",
+		]
 	try:
 		return subprocess.run(
 			command,
@@ -58,27 +63,19 @@ def _run_git(database_path, *arguments, core_worktree=False):
 		raise OSError(f"Git {' '.join(arguments[:2])} failed: {details}") from error
 
 
-def _load_backup_config(database_path):
-	config_path = Path(database_path).resolve().parent / BACKUP_CONFIG_FILE
-	try:
-		with config_path.open(encoding="utf-8") as config_file:
-			config = json.load(config_file)
-	except FileNotFoundError as error:
+def _backup_settings(default_repository=""):
+	repository = os.environ.get("GITHUB_REPO", "").strip() or default_repository.strip()
+	if not repository:
 		raise ValueError(
-			f"Create {config_path} from github_cfg.example.json and set your backup repository."
-		) from error
-	except json.JSONDecodeError as error:
-		raise ValueError(f"{config_path} must contain valid JSON.") from error
-
-	if not isinstance(config, dict):
-		raise ValueError(f"{config_path} must contain a JSON object.")
-	if "token" in config:
-		raise ValueError(
-			"Do not store a token in github_cfg.json; set GITHUB_TOKEN in the environment."
+			"Set GITHUB_REPO to OWNER/REPOSITORY or configure the backup "
+			"repository URL in .gitmodules."
 		)
-	repository_url = config.get("repository_url")
-	branch = config.get("branch", "main")
-	return _validate_backup_settings(repository_url, branch)
+	if re.fullmatch(r"[^/\s]+/[^/\s]+", repository):
+		repository = f"https://github.com/{repository}.git"
+	return _validate_backup_settings(
+		repository,
+		os.environ.get("GITHUB_BRANCH", "main").strip(),
+	)
 
 
 def _validate_backup_settings(repository_url, branch):
@@ -114,32 +111,18 @@ def _validate_backup_settings(repository_url, branch):
 	return repository_url, branch
 
 
-def write_backup_config(project_root, repository_url, branch):
-	project_root = Path(project_root).resolve()
-	repository_url, branch = _validate_backup_settings(repository_url, branch)
-	config_path = project_root / "app" / BACKUP_CONFIG_FILE
-	config_path.parent.mkdir(parents=True, exist_ok=True)
-	temporary_path = config_path.with_suffix(".json.tmp")
-	try:
-		with temporary_path.open("w", encoding="utf-8") as config_file:
-			json.dump(
-				{"repository_url": repository_url, "branch": branch},
-				config_file,
-				indent=2,
-			)
-			config_file.write("\n")
-		temporary_path.chmod(0o600)
-		os.replace(temporary_path, config_path)
-	except OSError:
-		temporary_path.unlink(missing_ok=True)
-		raise
-	return config_path
-
-
 def configure_backup_submodule(project_root=None):
 	project_root = Path(project_root or Path(__file__).resolve().parents[2])
 	database_path = project_root / SUBMODULE_PATH
-	repository_url, branch = _load_backup_config(database_path)
+	default_repository = _run_git(
+		project_root,
+		"config",
+		"-f",
+		".gitmodules",
+		"--get",
+		f"submodule.{SUBMODULE_PATH}.url",
+	).stdout.strip()
+	repository_url, branch = _backup_settings(default_repository)
 
 	_run_git(
 		project_root,
@@ -153,15 +136,6 @@ def configure_backup_submodule(project_root=None):
 		f"submodule.{SUBMODULE_PATH}.branch",
 		branch,
 	)
-	if (database_path / ".git").exists():
-		_run_git(
-			database_path,
-			"remote",
-			"set-url",
-			"origin",
-			repository_url,
-			core_worktree=True,
-		)
 	_run_git(
 		project_root,
 		"submodule",
@@ -175,15 +149,16 @@ def configure_backup_submodule(project_root=None):
 
 def commit_and_push_database(database_path, message):
 	database_path = Path(database_path)
-	repository_url, branch = _load_backup_config(database_path)
-	_run_git(
-		database_path,
-		"remote",
-		"set-url",
-		"origin",
-		repository_url,
-		core_worktree=True,
-	)
+	default_repository = ""
+	if not os.environ.get("GITHUB_REPO", "").strip():
+		default_repository = _run_git(
+			database_path,
+			"remote",
+			"get-url",
+			"origin",
+			core_worktree=True,
+		).stdout.strip()
+	repository_url, branch = _backup_settings(default_repository)
 	paths = ["--", *DATA_BACKUP_FILES]
 	result = subprocess.run(
 		[
@@ -215,15 +190,14 @@ def commit_and_push_database(database_path, message):
 			"--only",
 			"-m",
 			message,
-			"-m",
-			"Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",
 			*paths,
 			core_worktree=True,
+			commit_identity=True,
 		)
 	_run_git(
 		database_path,
 		"push",
-		"origin",
+		repository_url,
 		f"HEAD:{branch}",
 		core_worktree=True,
 	)

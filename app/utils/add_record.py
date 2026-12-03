@@ -467,6 +467,13 @@ def display_new_record_window(st):
 		"as negative values. Leave a field empty to keep its suggested last value; "
 		"enter 0 to record zero."
 	)
+	if st.button("Retry Git backup", key="retry_snapshot_backup"):
+		try:
+			commit_and_push_database(database_path, "Retry snapshot data backup")
+		except (OSError, ValueError) as error:
+			st.error(f"Could not back up local data: {error}")
+		else:
+			st.success("Local data was committed and pushed to the backup repository.")
 	today = get_today_date()
 	json_out_values = {"Date": today}
 	record_accounts = []

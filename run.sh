@@ -13,6 +13,8 @@ docker run \
 	--rm \
 	--name dashboard \
 	-p 8501:8501 \
+	-e GITHUB_REPO \
+	-e GITHUB_BRANCH \
 	-e GITHUB_TOKEN \
 	-v "$(pwd)/app:/app" \
 	-v "$(pwd)/.git/modules/app/database:/.git/modules/app/database" \
