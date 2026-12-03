@@ -1,9 +1,4 @@
 import pandas as pd
-import warnings
-
-
-# Suppress all warnings
-warnings.filterwarnings("ignore")
 
 DATA_COLUMNS = (
 	"Date",
@@ -47,23 +42,3 @@ def get_csv_to_df(csv_file):
 			raise ValueError(f"{csv_file} contains invalid values in '{column}'.")
 
 	return df
-
-def get_assets(df, asset_type, date=-1):
-	"""
-	Retrieves asset values from a Pandas DataFrame based on the specified asset types and a given date index.
-
-	Args:
-		df (pd.DataFrame): The DataFrame containing asset data.
-		asset_type (list of str): A list of asset names (e.g., ['Stocks', 'Crypto', 'Cash']).
-		date (int, optional): The row index corresponding to the desired date (default is -1, which represents the latest date).
-
-	Returns:
-		dict: A dictionary where keys are asset names and values are their corresponding values for the specified date.
-	"""
-	assets = {}
-	for asset in asset_type:
-		assets[asset] = df[asset].iloc[date]
-		# If NaN, set it to 0
-		if pd.isna(assets[asset]):
-			assets[asset] = 0
-	return assets
