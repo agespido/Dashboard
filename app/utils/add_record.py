@@ -54,17 +54,6 @@ def _format_snapshot_values(data):
 	}
 
 
-def save_to_json(file_path, data):
-	if os.path.exists(file_path):
-		existing_data = load_json(file_path)
-		if not isinstance(existing_data, list):
-			raise ValueError(f"{file_path} must contain a JSON list.")
-	else:
-		existing_data = []
-	existing_data.append(_format_snapshot_values(data))
-	_write_json(file_path, existing_data)
-
-
 def _account_type_totals(accounts, account_values, columns):
 	totals = {column: 0.0 for column in columns if column != "Date"}
 	for account in accounts:

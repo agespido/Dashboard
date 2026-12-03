@@ -1,7 +1,11 @@
-if [ "$1" == "-y" ]; then
+#!/bin/sh
+set -eu
+
+if [ "${1:-}" = "-y" ]; then
 	# Remove any previous container called "dashboard" and build a new one
-	docker stop dashboard
-	docker rm dashboard
+	if docker container inspect dashboard >/dev/null 2>&1; then
+		docker rm -f dashboard
+	fi
 
 	# Build the new container and run it
 	docker build -t dashboard .
@@ -19,4 +23,3 @@ docker run \
 	-v "$(pwd)/app:/app" \
 	-v "$(pwd)/.git/modules/app/database:/.git/modules/app/database" \
 	dashboard
-exit 0
