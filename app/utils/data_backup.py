@@ -1,6 +1,7 @@
 import base64
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
 from urllib.parse import urlparse
@@ -144,6 +145,18 @@ def configure_backup_submodule(project_root=None):
 		"--remote",
 		"--",
 		SUBMODULE_PATH,
+	)
+	credential_helper = (
+		"!python3 "
+		+ shlex.quote(str(Path(__file__).resolve().with_name("git_credential.py")))
+	)
+	_run_git(
+		database_path,
+		"config",
+		"--local",
+		"credential.helper",
+		credential_helper,
+		core_worktree=True,
 	)
 
 
