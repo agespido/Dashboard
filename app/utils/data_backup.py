@@ -34,9 +34,17 @@ def _git_environment():
 
 
 def _run_git(database_path, *arguments, core_worktree=False):
-	command = ["git", "-C", str(database_path), *arguments]
+	database_path = Path(database_path).resolve()
+	command = [
+		"git",
+		"-C",
+		str(database_path),
+		"-c",
+		f"safe.directory={database_path}",
+		*arguments,
+	]
 	if core_worktree:
-		command[3:3] = ["-c", f"core.worktree={Path(database_path).resolve()}"]
+		command[5:5] = ["-c", f"core.worktree={database_path}"]
 	try:
 		return subprocess.run(
 			command,
@@ -182,6 +190,8 @@ def commit_and_push_database(database_path, message):
 			"git",
 			"-C",
 			str(database_path),
+			"-c",
+			f"safe.directory={database_path.resolve()}",
 			"-c",
 			f"core.worktree={database_path.resolve()}",
 			"diff",
