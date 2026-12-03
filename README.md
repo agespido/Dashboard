@@ -51,7 +51,8 @@ environment setting; it is not saved in `github_cfg.json`, the remote URL, or
 Git configuration. If `GITHUB_TOKEN` is absent, Git uses its normal configured
 credential helper. Changes made to the data through the application are
 committed and pushed automatically to the configured backup repository and
-branch.
+branch. The launcher mounts the submodule's Git metadata into the container so
+Git can access the backup repository.
 
 ## Usage
 

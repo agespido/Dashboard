@@ -33,8 +33,10 @@ def _git_environment():
 	return environment
 
 
-def _run_git(database_path, *arguments):
+def _run_git(database_path, *arguments, core_worktree=False):
 	command = ["git", "-C", str(database_path), *arguments]
+	if core_worktree:
+		command[3:3] = ["-c", f"core.worktree={Path(database_path).resolve()}"]
 	try:
 		return subprocess.run(
 			command,
@@ -144,7 +146,14 @@ def configure_backup_submodule(project_root=None):
 		branch,
 	)
 	if (database_path / ".git").exists():
-		_run_git(database_path, "remote", "set-url", "origin", repository_url)
+		_run_git(
+			database_path,
+			"remote",
+			"set-url",
+			"origin",
+			repository_url,
+			core_worktree=True,
+		)
 	_run_git(
 		project_root,
 		"submodule",
@@ -159,10 +168,27 @@ def configure_backup_submodule(project_root=None):
 def commit_and_push_database(database_path, message):
 	database_path = Path(database_path)
 	repository_url, branch = _load_backup_config(database_path)
-	_run_git(database_path, "remote", "set-url", "origin", repository_url)
+	_run_git(
+		database_path,
+		"remote",
+		"set-url",
+		"origin",
+		repository_url,
+		core_worktree=True,
+	)
 	paths = ["--", *DATA_BACKUP_FILES]
 	result = subprocess.run(
-		["git", "-C", str(database_path), "diff", "--quiet", "HEAD", *paths],
+		[
+			"git",
+			"-C",
+			str(database_path),
+			"-c",
+			f"core.worktree={database_path.resolve()}",
+			"diff",
+			"--quiet",
+			"HEAD",
+			*paths,
+		],
 		capture_output=True,
 		text=True,
 		check=False,
@@ -172,7 +198,7 @@ def commit_and_push_database(database_path, message):
 		details = result.stderr.strip() or result.stdout.strip()
 		raise OSError(f"Could not check data backup changes: {details}")
 	if result.returncode == 1:
-		_run_git(database_path, "add", *paths)
+		_run_git(database_path, "add", *paths, core_worktree=True)
 		_run_git(
 			database_path,
 			"commit",
@@ -182,5 +208,12 @@ def commit_and_push_database(database_path, message):
 			"-m",
 			"Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>",
 			*paths,
+			core_worktree=True,
 		)
-	_run_git(database_path, "push", "origin", f"HEAD:{branch}")
+	_run_git(
+		database_path,
+		"push",
+		"origin",
+		f"HEAD:{branch}",
+		core_worktree=True,
+	)

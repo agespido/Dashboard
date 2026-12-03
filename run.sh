@@ -15,5 +15,6 @@ docker run \
 	-p 8501:8501 \
 	-e GITHUB_TOKEN \
 	-v "$(pwd)/app:/app" \
+	-v "$(pwd)/.git/modules:/app/.git/modules" \
 	dashboard
 exit 0
