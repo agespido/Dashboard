@@ -8,21 +8,61 @@ Snapshot entry updates the total, monthly balance, and trailing 12-snapshot mean
 
 ## Installation
 
-To run the financial dashboard, you need to install the required Python libraries that are listed in the `requirements.txt` file. You can install them using pip:
+Install Git and Python, then clone the project without initializing its
+submodule:
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/agespido/Dashboard.git
+cd Dashboard
 ```
+
+Create a private GitHub repository for this installation's backup. It must
+contain an initial commit with `account_list.json`, `data.csv`, and
+`data_record.json`. If a Git credential helper already has access to it, run:
+
+```bash
+python install.py
+```
+
+The installer asks for the backup URL and branch, saves them locally, and
+initializes the submodule. `app/github_cfg.json` is ignored by Git and stores
+no token. The configured URL overrides the shared default in `.gitmodules`
+through this clone's `.git/config`. The application and its dependencies run
+in Docker via `run.sh`; no local Python virtual environment is created.
+
+If you use a token instead of a credential helper, create a fine-grained
+personal access token with **Contents: read and write** access to the backup
+repository. Enter it without putting it in shell history, then run the
+installer:
+
+```bash
+printf "GitHub token: "
+stty -echo
+IFS= read -r GITHUB_TOKEN
+stty echo
+echo
+export GITHUB_TOKEN
+python install.py
+```
+
+Keep `GITHUB_TOKEN` set in the environment while the app runs. `run.sh` passes
+it to the Docker container, and Git receives it through a temporary process
+environment setting; it is not saved in `github_cfg.json`, the remote URL, or
+Git configuration. If `GITHUB_TOKEN` is absent, Git uses its normal configured
+credential helper. Changes made to the data through the application are
+committed and pushed automatically to the configured backup repository and
+branch. The launcher mounts the submodule's Git metadata into the container so
+Git can access the backup repository.
 
 ## Usage
 
-To run the financial dashboard, you can use the following command:
+After installation, build the Docker image and run the dashboard with:
 
 ```bash
-streamlit run app/main.py
+./run.sh -y
 ```
 
-This command will start a local web server and open the financial dashboard in your default web browser. You can interact with the dashboard by selecting a date using the slider widget, which will update the charts and KPIs based on the selected date.
+For subsequent runs, use `./run.sh`.
 
 The **Main** tab opens on the latest wealth snapshot and includes net worth, assets,
 debt, financial-independence progress, a net-worth trend, asset composition, and

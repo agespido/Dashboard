@@ -1,5 +1,6 @@
 app/My_Money.xlsx
 app/database/**
+/app/github_cfg.json
 */__pycache__/
 *.pyc
 .DS_Store

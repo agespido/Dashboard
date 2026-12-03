@@ -8,6 +8,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from .data_backup import commit_and_push_database
+
 
 ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt", "House", "Blocked")
 
@@ -37,6 +39,10 @@ def _write_json(file_path, data):
 	except OSError:
 		os.unlink(temporary_path)
 		raise
+	commit_and_push_database(
+		Path(file_path).resolve().parent,
+		f"Update {Path(file_path).name}",
+	)
 
 
 def _format_snapshot_values(data):
@@ -135,6 +141,44 @@ def _write_snapshot_pair(csv_path, history_path, csv_history, records):
 		for temporary_path in temporary_paths:
 			if temporary_path.exists():
 				temporary_path.unlink()
+	try:
+		commit_and_push_database(targets[0].parent, "Update snapshot data")
+	except (OSError, ValueError) as error:
+		raise OSError(
+			f"Snapshot data was saved locally, but the Git backup failed: {error}"
+		) from error
+
+
+def _save_new_snapshot(csv_path, history_path, data, snapshot_date, record):
+	csv_history = pd.read_csv(csv_path)
+	dates = pd.to_datetime(csv_history["Date"], format="%Y-%m-%d", errors="coerce")
+	if dates.isna().any():
+		raise ValueError(f"{csv_path} contains invalid dates.")
+	if snapshot_date in dates.dt.strftime("%Y-%m-%d").values:
+		raise ValueError(f"A wealth snapshot already exists for {snapshot_date}.")
+
+	records = _read_record_history(history_path)
+	if len(records) != len(csv_history):
+		raise ValueError(
+			"JSON and CSV snapshot counts differ; resolve the mismatch before adding "
+			"a snapshot."
+		)
+	if any(str(item.get("Date", "")) == snapshot_date for item in records):
+		raise ValueError(f"A wealth snapshot already exists for {snapshot_date}.")
+
+	account_values = {account["name"]: account["value"] for account in data}
+	new_row = _build_snapshot_row(data, account_values, snapshot_date, csv_history)
+	for column in csv_history.columns:
+		if column != "Date":
+			csv_history[column] = pd.to_numeric(
+				csv_history[column], errors="raise"
+			).astype(float)
+	updated_csv = pd.concat(
+		[csv_history, pd.DataFrame([new_row])],
+		ignore_index=True,
+	)
+	updated_records = [*records, _format_snapshot_values(record)]
+	_write_snapshot_pair(csv_path, history_path, updated_csv, updated_records)
 
 
 def _validate_latest_snapshot(history, csv_history):
@@ -195,22 +239,6 @@ def _delete_snapshot_at_index(csv_path, history_path, records, csv_history, inde
 		csv_history.drop(csv_history.index[index]).reset_index(drop=True),
 		records[:index] + records[index + 1:],
 	)
-
-
-def save_to_csv(file_path, data, today):
-	df = pd.read_csv(file_path)
-	dates = pd.to_datetime(df["Date"], format="%Y-%m-%d", errors="coerce")
-	if dates.isna().any():
-		raise ValueError(f"{file_path} contains invalid dates.")
-	if today in dates.dt.strftime("%Y-%m-%d").values:
-		raise ValueError(f"A wealth snapshot already exists for {today}.")
-	account_values = {account["name"]: account["value"] for account in data}
-	new_row = _build_snapshot_row(data, account_values, today, df)
-	for column in df.columns:
-		if column != "Date":
-			df[column] = pd.to_numeric(df[column], errors="raise").astype(float)
-	df = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
-	df.to_csv(file_path, index=False, float_format="%.2f")
 
 
 def _validate_accounts(accounts):
@@ -439,6 +467,13 @@ def display_new_record_window(st):
 		"as negative values. Leave a field empty to keep its suggested last value; "
 		"enter 0 to record zero."
 	)
+	if st.button("Retry Git backup", key="retry_snapshot_backup"):
+		try:
+			commit_and_push_database(database_path, "Retry snapshot data backup")
+		except (OSError, ValueError) as error:
+			st.error(f"Could not back up local data: {error}")
+		else:
+			st.success("Local data was committed and pushed to the backup repository.")
 	today = get_today_date()
 	json_out_values = {"Date": today}
 	record_accounts = []
@@ -468,8 +503,13 @@ def display_new_record_window(st):
 			history = _read_record_history(history_path)
 			if any(str(record.get("Date", "")) == today for record in history):
 				raise ValueError(f"A wealth snapshot already exists for {today}.")
-			save_to_csv(csv_path, record_accounts, today)
-			save_to_json(history_path, json_out_values)
+			_save_new_snapshot(
+				csv_path,
+				history_path,
+				record_accounts,
+				today,
+				json_out_values,
+			)
 		except (OSError, ValueError, KeyError, pd.errors.ParserError) as error:
 			st.error(f"Could not save snapshot: {error}")
 			return
@@ -517,6 +557,13 @@ def display_raw_data_window(st):
 		"snapshot can be deleted from both files."
 	)
 	display_history = csv_history.copy()
+	if len(records) != len(csv_history):
+		st.dataframe(display_history, hide_index=True, use_container_width=True)
+		st.error(
+			"Snapshot counts differ between files; raw editing is disabled until "
+			"the mismatch is resolved."
+		)
+		return
 	display_history.insert(1, "JSON date", [str(record.get("Date", "")) for record in records])
 	st.dataframe(
 		display_history,
@@ -530,9 +577,6 @@ def display_raw_data_window(st):
 	)
 	if not records or csv_history.empty:
 		st.info("There are no snapshots to edit.")
-		return
-	if len(records) != len(csv_history):
-		st.error("Snapshot counts differ between files; raw editing is disabled until resolved.")
 		return
 	try:
 		_validate_latest_snapshot(records, csv_history)
