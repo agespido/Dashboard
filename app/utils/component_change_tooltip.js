@@ -1,0 +1,1 @@
+function(params) { var item = params[0]; return item.name + '<br/>' + (item.value >= 0 ? '+' : '') + Number(item.value).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €'; }

@@ -3,8 +3,9 @@ from datetime import datetime
 import pandas as pd
 
 def get_monthly_expenses_from_slider():
-	# Slider with values from 0 to 3000 â‚¬
-	monthly_expenses = st.slider('Monthly expenses', 0, 3000, 1000, step=50)
+	with st.container(border=True):
+		# Slider with values from 0 to 3000 eur
+		monthly_expenses = st.slider('Monthly expenses', 0, 3000, 1000, step=50)
 	return monthly_expenses if monthly_expenses > 0 else 1
 
 def get_date_from_slider(df):

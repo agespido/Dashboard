@@ -1,0 +1,83 @@
+{
+  "baseOption": {
+    "animation": false,
+    "title": {
+      "text": "Asset composition",
+      "left": 8,
+      "top": 4,
+      "textStyle": {
+        "color": "#0f172a",
+        "fontSize": 17,
+        "fontWeight": 600
+      }
+    },
+    "tooltip": {
+      "trigger": "item"
+    },
+    "series": [
+      {
+        "type": "treemap",
+        "data": [],
+        "roam": false,
+        "nodeClick": false,
+        "breadcrumb": {
+          "show": false
+        },
+        "squareRatio": 1.15,
+        "visibleMin": 1,
+        "label": {
+          "show": true,
+          "position": "inside",
+          "formatter": "{b}\\n€{c}\\n{percent}%",
+          "color": "#ffffff",
+          "fontSize": 14,
+          "fontWeight": 600,
+          "overflow": "break",
+          "lineHeight": 21
+        },
+        "upperLabel": {
+          "show": false
+        },
+        "itemStyle": {
+          "borderColor": "#ffffff",
+          "borderWidth": 3,
+          "gapWidth": 3
+        },
+        "emphasis": {
+          "itemStyle": {
+            "borderColor": "#ffffff",
+            "borderWidth": 4,
+            "shadowBlur": 12,
+            "shadowColor": "rgba(15, 23, 42, 0.22)"
+          }
+        }
+      }
+    ]
+  },
+  "media": [
+    {
+      "query": {
+        "maxWidth": 480
+      },
+      "option": {
+        "title": {
+          "textStyle": {
+            "fontSize": 13
+          }
+        },
+        "series": [
+          {
+            "label": {
+              "fontSize": 11,
+              "lineHeight": 16
+            },
+            "itemStyle": {
+              "borderWidth": 2,
+              "gapWidth": 2
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
