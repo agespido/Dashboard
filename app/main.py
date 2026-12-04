@@ -1,8 +1,10 @@
+import json
 import streamlit as st
 from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+from streamlit_echarts import JsCode, st_echarts
 
 from utils.add_record import display_new_record_window, display_raw_data_window
 from utils.data_processing import get_csv_to_df
@@ -202,37 +204,17 @@ def display_main_window(st, df):
 	with chart_col:
 		with st.container(border=True):
 			rolling_average = history["Total"].rolling(12, min_periods=1).mean()
-			wealth_history = go.Figure()
-			wealth_history.add_trace(
-				go.Scatter(
-					x=history["Date"],
-					y=history["Total"],
-					name="Net worth",
-					mode="lines",
-					line={"color": "#2563eb", "width": 3},
-					fill="tozeroy",
-					fillcolor="rgba(37, 99, 235, 0.10)",
-					hovertemplate="%{x|%b %Y}<br>Net worth: %{y:,.2f} €<extra></extra>",
-				)
-			)
-			wealth_history.add_trace(
-				go.Scatter(
-					x=history["Date"],
-					y=rolling_average,
-					name="12-month average",
-					mode="lines",
-					line={"color": "#f59e0b", "width": 2, "dash": "dash"},
-					hovertemplate="%{x|%b %Y}<br>Average: %{y:,.2f} €<extra></extra>",
-				)
-			)
-			wealth_history.update_layout(
-				title="Net worth trend",
-				hovermode="x unified",
-				yaxis_title="Value (€)",
-				xaxis={"rangeslider": {"visible": False}, "tickformat": "%b %Y"},
-			)
-			wealth_history.update_traces(connectgaps=False)
-			_show_wealth_chart(st, wealth_history, height=440)
+			wealth_chart_config = Path(__file__).resolve().parent / "utils"
+			with (wealth_chart_config / "wealth_chart_options.json").open(encoding="utf-8") as config_file:
+				wealth_history_options = json.load(config_file)
+			wealth_history_base = wealth_history_options["baseOption"]
+			wealth_history_base["tooltip"]["formatter"] = JsCode(
+				(wealth_chart_config / "wealth_chart_tooltip.js").read_text(encoding="utf-8")
+			).js_code
+			wealth_history_base["xAxis"]["data"] = pd.to_datetime(history["Date"]).dt.strftime("%b %Y").tolist()
+			wealth_history_base["series"][0]["data"] = history["Total"].tolist()
+			wealth_history_base["series"][1]["data"] = rolling_average.tolist()
+			st_echarts(options=wealth_history_options, height="clamp(260px, 60vw, 420px)", width="100%")
 	with allocation_col:
 		with st.container(border=True):
 			allocation = pd.DataFrame(
