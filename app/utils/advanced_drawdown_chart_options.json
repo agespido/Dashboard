@@ -1,0 +1,140 @@
+{
+  "baseOption": {
+    "animation": false,
+    "title": {
+      "text": "Peak-to-trough drawdown",
+      "left": 8,
+      "top": 4,
+      "textStyle": {
+        "color": "#0f172a",
+        "fontSize": 17,
+        "fontWeight": 600
+      }
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "line"
+      }
+    },
+    "grid": {
+      "left": 64,
+      "right": 16,
+      "top": 48,
+      "bottom": 38,
+      "containLabel": true
+    },
+    "xAxis": {
+      "type": "category",
+      "data": [],
+      "axisTick": {
+        "show": false
+      },
+      "axisLine": {
+        "lineStyle": {
+          "color": "#cbd5e1"
+        }
+      },
+      "axisLabel": {
+        "color": "#64748b",
+        "hideOverlap": true
+      }
+    },
+    "yAxis": {
+      "type": "value",
+      "name": "Below previous peak (%)",
+      "nameLocation": "middle",
+      "nameGap": 42,
+      "scale": true,
+      "axisLabel": {
+        "color": "#64748b",
+        "formatter": "{value}%"
+      },
+      "splitLine": {
+        "lineStyle": {
+          "color": "#edf2f7"
+        }
+      }
+    },
+    "series": [
+      {
+        "name": "Drawdown",
+        "type": "line",
+        "data": [],
+        "connectNulls": false,
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#ef4444",
+          "width": 2
+        },
+        "itemStyle": {
+          "color": "#ef4444"
+        },
+        "areaStyle": {
+          "color": "rgba(239, 68, 68, 0.16)"
+        },
+        "markLine": {
+          "symbol": "none",
+          "label": {
+            "show": false
+          },
+          "lineStyle": {
+            "color": "#94a3b8",
+            "type": "dotted",
+            "width": 1
+          },
+          "data": [
+            {
+              "yAxis": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "media": [
+    {
+      "query": {
+        "maxWidth": 480
+      },
+      "option": {
+        "title": {
+          "textStyle": {
+            "fontSize": 13
+          }
+        },
+        "grid": {
+          "left": 4,
+          "right": 4,
+          "top": 36,
+          "bottom": 32,
+          "containLabel": false
+        },
+        "xAxis": {
+          "axisLabel": {
+            "fontSize": 9,
+            "hideOverlap": true
+          }
+        },
+        "yAxis": {
+          "name": "",
+          "axisLabel": {
+            "show": false
+          },
+          "axisTick": {
+            "show": false
+          },
+          "axisLine": {
+            "show": false
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf2f7"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
