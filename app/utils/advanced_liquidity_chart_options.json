@@ -1,0 +1,149 @@
+{
+  "baseOption": {
+    "animation": false,
+    "title": {
+      "text": "Liquid assets vs. debt",
+      "left": 8,
+      "top": 4,
+      "textStyle": {
+        "color": "#0f172a",
+        "fontSize": 17,
+        "fontWeight": 600
+      }
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "line"
+      }
+    },
+    "legend": {
+      "top": 30,
+      "left": 8,
+      "itemWidth": 14,
+      "itemHeight": 10,
+      "textStyle": {
+        "color": "#475569"
+      }
+    },
+    "grid": {
+      "left": 72,
+      "right": 16,
+      "top": 64,
+      "bottom": 38,
+      "containLabel": true
+    },
+    "xAxis": {
+      "type": "category",
+      "data": [],
+      "axisTick": {
+        "show": false
+      },
+      "axisLine": {
+        "lineStyle": {
+          "color": "#cbd5e1"
+        }
+      },
+      "axisLabel": {
+        "color": "#64748b",
+        "hideOverlap": true
+      }
+    },
+    "yAxis": {
+      "type": "value",
+      "name": "Value (€)",
+      "nameLocation": "middle",
+      "nameGap": 48,
+      "scale": true,
+      "axisLabel": {
+        "color": "#64748b",
+        "formatter": "{value} €"
+      },
+      "splitLine": {
+        "lineStyle": {
+          "color": "#edf2f7"
+        }
+      }
+    },
+    "series": [
+      {
+        "name": "Cash + stocks + crypto",
+        "type": "line",
+        "data": [],
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#0ea5e9",
+          "width": 3
+        },
+        "areaStyle": {
+          "color": "rgba(14, 165, 233, 0.12)"
+        }
+      },
+      {
+        "name": "Debt",
+        "type": "line",
+        "data": [],
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#ef4444",
+          "width": 2
+        }
+      }
+    ]
+  },
+  "media": [
+    {
+      "query": {
+        "maxWidth": 480
+      },
+      "option": {
+        "title": {
+          "textStyle": {
+            "fontSize": 13
+          }
+        },
+        "grid": {
+          "left": 4,
+          "right": 4,
+          "top": 54,
+          "bottom": 32,
+          "containLabel": false
+        },
+        "legend": {
+          "top": 22,
+          "left": 4,
+          "itemWidth": 10,
+          "itemHeight": 8,
+          "textStyle": {
+            "fontSize": 9
+          }
+        },
+        "xAxis": {
+          "axisLabel": {
+            "fontSize": 9,
+            "hideOverlap": true
+          }
+        },
+        "yAxis": {
+          "name": "",
+          "axisLabel": {
+            "show": false
+          },
+          "axisTick": {
+            "show": false
+          },
+          "axisLine": {
+            "show": false
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf2f7"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

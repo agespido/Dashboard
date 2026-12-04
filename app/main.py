@@ -12,6 +12,12 @@ from utils.inputs import get_date_from_slider, get_monthly_expenses_from_slider
 from utils.kpis import format_kpi_value
 from utils.income_spending import display_income_spending_window
 from utils.forecasting import MODEL_NAMES, forecast_net_worth
+from utils.advanced_wealth_charts import (
+	build_composition_chart_options,
+	build_distribution_chart_options,
+	build_drawdown_chart_options,
+	build_liquidity_chart_options,
+)
 
 
 CHART_HEIGHT = 390
@@ -419,134 +425,36 @@ def display_main_window(st, df):
 	drawdown_col, composition_col = st.columns([1, 1.25])
 	with drawdown_col:
 		with st.container(border=True):
-			drawdown_chart = go.Figure()
-			drawdown_chart.add_trace(
-				go.Scatter(
-					x=analysis["Date"],
-					y=analysis["Drawdown (%)"],
-					name="Drawdown",
-					mode="lines",
-					line={"color": "#ef4444", "width": 2},
-					fill="tozeroy",
-					fillcolor="rgba(239, 68, 68, 0.16)",
-					hovertemplate="%{x|%b %Y}<br>Below prior peak: %{y:.2f}%<extra></extra>",
-				)
+			st_echarts(
+				options=build_drawdown_chart_options(analysis),
+				height=f"{CHART_HEIGHT}px",
+				width="100%",
 			)
-			drawdown_chart.update_layout(
-				title="Peak-to-trough drawdown",
-				yaxis_title="Below previous peak (%)",
-				yaxis_ticksuffix="%",
-				hovermode="x unified",
-				xaxis={"tickformat": "%b %Y"},
-			)
-			drawdown_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
-			_show_wealth_chart(st, drawdown_chart, height=CHART_HEIGHT)
 	with composition_col:
 		with st.container(border=True):
-			composition_columns = [
-				(column, label) for column, label in (
-					("Cash", "Cash"),
-					("Stocks", "Stocks"),
-					("Crypto", "Crypto"),
-					("Home equity", "Home equity"),
-					("Blocked", "Blocked"),
-				)
-				if column in analysis
-			]
-			composition = analysis[["Date"] + [column for column, _ in composition_columns]].melt(
-				id_vars="Date",
-				var_name="Component",
-				value_name="Value",
+			st_echarts(
+				options=build_composition_chart_options(analysis),
+				height=f"{CHART_HEIGHT}px",
+				width="100%",
 			)
-			component_names = dict(composition_columns)
-			composition["Component"] = composition["Component"].map(component_names)
-			composition_chart = px.area(
-				composition,
-				x="Date",
-				y="Value",
-				color="Component",
-				groupnorm="",
-				title="Wealth composition over time",
-				color_discrete_map={
-					"Cash": "#14b8a6",
-					"Stocks": "#3b82f6",
-					"Crypto": "#8b5cf6",
-					"Home equity": "#f59e0b",
-					"Blocked": "#94a3b8",
-				},
-				labels={"Value": "Value (€)"},
-			)
-			composition_chart.update_layout(
-				hovermode="x unified",
-				xaxis={"tickformat": "%b %Y"},
-				uniformtext={"mode": "hide", "minsize": 10},
-			)
-			composition_chart.update_traces(
-				hovertemplate="%{x|%b %Y}<br>%{fullData.name}: %{y:,.2f} €<extra></extra>",
-				line={"width": 0.5},
-			)
-			_show_wealth_chart(st, composition_chart, height=CHART_HEIGHT)
 
 	liquidity_col, distribution_col = st.columns([1, 1.25])
 	with liquidity_col:
 		with st.container(border=True):
-			liquidity_chart = go.Figure()
-			liquidity_chart.add_trace(
-				go.Scatter(
-					x=analysis["Date"],
-					y=analysis["Liquid assets"],
-					name="Cash + stocks + crypto",
-					mode="lines",
-					line={"color": "#0ea5e9", "width": 3},
-					fill="tozeroy",
-					fillcolor="rgba(14, 165, 233, 0.12)",
-				)
+			st_echarts(
+				options=build_liquidity_chart_options(analysis),
+				height=f"{CHART_HEIGHT}px",
+				width="100%",
 			)
-			liquidity_chart.add_trace(
-				go.Scatter(
-					x=analysis["Date"],
-					y=analysis["Debt"],
-					name="Debt",
-					mode="lines",
-					line={"color": "#ef4444", "width": 2},
-				)
-			)
-			liquidity_chart.update_layout(
-				title="Liquid assets vs. debt",
-				hovermode="x unified",
-				yaxis_title="Value (€)",
-				xaxis={"tickformat": "%b %Y"},
-			)
-			liquidity_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
-			_show_wealth_chart(st, liquidity_chart, height=CHART_HEIGHT)
 	with distribution_col:
 		with st.container(border=True):
 			change_history = analysis.dropna(subset=["Snapshot change"]).copy()
 			if not change_history.empty:
-				change_history["Direction"] = change_history["Snapshot change"].map(
-					lambda value: "Increase" if value >= 0 else "Decrease"
+				st_echarts(
+					options=build_distribution_chart_options(change_history),
+					height=f"{CHART_HEIGHT}px",
+					width="100%",
 				)
-				change_chart = px.histogram(
-					change_history,
-					x="Snapshot change",
-					color="Direction",
-					nbins=min(20, max(5, len(change_history) // 3)),
-					barmode="overlay",
-					opacity=0.78,
-					color_discrete_map={"Increase": "#10b981", "Decrease": "#ef4444"},
-					title="Distribution of snapshot changes",
-					labels={"Snapshot change": "Change in net worth (€)", "count": "Snapshots"},
-				)
-				change_chart.update_layout(
-					hovermode="x unified",
-					xaxis={"title": "Change in net worth (€)", "zeroline": True, "zerolinewidth": 2, "zerolinecolor": "#94a3b8"},
-					bargap=0.08,
-				)
-				change_chart.update_traces(
-					opacity=0.72,
-					marker={"line": {"width": 0.5, "color": "white"}},
-				)
-				_show_wealth_chart(st, change_chart, height=CHART_HEIGHT)
 			else:
 				st.info("At least two snapshots are needed to analyze wealth changes.")
 

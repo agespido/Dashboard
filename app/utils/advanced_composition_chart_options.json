@@ -1,0 +1,199 @@
+{
+  "baseOption": {
+    "animation": false,
+    "title": {
+      "text": "Wealth composition over time",
+      "left": 8,
+      "top": 4,
+      "textStyle": {
+        "color": "#0f172a",
+        "fontSize": 17,
+        "fontWeight": 600
+      }
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "line"
+      }
+    },
+    "legend": {
+      "top": 30,
+      "left": 8,
+      "itemWidth": 14,
+      "itemHeight": 10,
+      "textStyle": {
+        "color": "#475569"
+      }
+    },
+    "grid": {
+      "left": 72,
+      "right": 16,
+      "top": 64,
+      "bottom": 38,
+      "containLabel": true
+    },
+    "xAxis": {
+      "type": "category",
+      "data": [],
+      "axisTick": {
+        "show": false
+      },
+      "axisLine": {
+        "lineStyle": {
+          "color": "#cbd5e1"
+        }
+      },
+      "axisLabel": {
+        "color": "#64748b",
+        "hideOverlap": true
+      }
+    },
+    "yAxis": {
+      "type": "value",
+      "name": "Value (€)",
+      "nameLocation": "middle",
+      "nameGap": 48,
+      "scale": true,
+      "axisLabel": {
+        "color": "#64748b",
+        "formatter": "{value} €"
+      },
+      "splitLine": {
+        "lineStyle": {
+          "color": "#edf2f7"
+        }
+      }
+    },
+    "series": [
+      {
+        "name": "Cash",
+        "type": "line",
+        "data": [],
+        "stack": "wealth",
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#14b8a6",
+          "width": 1
+        },
+        "areaStyle": {
+          "opacity": 0.86
+        }
+      },
+      {
+        "name": "Stocks",
+        "type": "line",
+        "data": [],
+        "stack": "wealth",
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#3b82f6",
+          "width": 1
+        },
+        "areaStyle": {
+          "opacity": 0.86
+        }
+      },
+      {
+        "name": "Crypto",
+        "type": "line",
+        "data": [],
+        "stack": "wealth",
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#8b5cf6",
+          "width": 1
+        },
+        "areaStyle": {
+          "opacity": 0.86
+        }
+      },
+      {
+        "name": "Home equity",
+        "type": "line",
+        "data": [],
+        "stack": "wealth",
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#f59e0b",
+          "width": 1
+        },
+        "areaStyle": {
+          "opacity": 0.86
+        }
+      },
+      {
+        "name": "Blocked",
+        "type": "line",
+        "data": [],
+        "stack": "wealth",
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#94a3b8",
+          "width": 1
+        },
+        "areaStyle": {
+          "opacity": 0.86
+        }
+      }
+    ]
+  },
+  "media": [
+    {
+      "query": {
+        "maxWidth": 480
+      },
+      "option": {
+        "title": {
+          "textStyle": {
+            "fontSize": 13
+          }
+        },
+        "grid": {
+          "left": 4,
+          "right": 4,
+          "top": 54,
+          "bottom": 32,
+          "containLabel": false
+        },
+        "legend": {
+          "top": 22,
+          "left": 4,
+          "itemWidth": 10,
+          "itemHeight": 8,
+          "textStyle": {
+            "fontSize": 9
+          }
+        },
+        "xAxis": {
+          "axisLabel": {
+            "fontSize": 9,
+            "hideOverlap": true
+          }
+        },
+        "yAxis": {
+          "name": "",
+          "axisLabel": {
+            "show": false
+          },
+          "axisTick": {
+            "show": false
+          },
+          "axisLine": {
+            "show": false
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf2f7"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
