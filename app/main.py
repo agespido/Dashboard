@@ -14,7 +14,10 @@ from utils.income_spending import display_income_spending_window
 from utils.forecasting import MODEL_NAMES, forecast_net_worth
 
 
-def _style_wealth_chart(figure, height=390):
+CHART_HEIGHT = 390
+
+
+def _style_wealth_chart(figure, height=CHART_HEIGHT):
 	figure.update_layout(
 		template="plotly_white",
 		height=height,
@@ -38,7 +41,7 @@ def _style_wealth_chart(figure, height=390):
 	return figure
 
 
-def _show_wealth_chart(st, figure, height=390):
+def _show_wealth_chart(st, figure, height=CHART_HEIGHT):
 	st.plotly_chart(
 		_style_wealth_chart(figure, height),
 		use_container_width=True,
@@ -214,7 +217,11 @@ def display_main_window(st, df):
 			wealth_history_base["xAxis"]["data"] = pd.to_datetime(history["Date"]).dt.strftime("%b %Y").tolist()
 			wealth_history_base["series"][0]["data"] = history["Total"].tolist()
 			wealth_history_base["series"][1]["data"] = rolling_average.tolist()
-			st_echarts(options=wealth_history_options, height="clamp(260px, 60vw, 420px)", width="100%")
+			st_echarts(
+				options=wealth_history_options,
+				height=f"clamp(260px, 60vw, {CHART_HEIGHT}px)",
+				width="100%",
+			)
 	with allocation_col:
 		with st.container(border=True):
 			allocation = pd.DataFrame(
@@ -249,7 +256,7 @@ def display_main_window(st, df):
 					texttemplate="<b>%{label}</b><br>%{value:,.2f} €<br>%{percentRoot:.2%}",
 					hovertemplate="%{label}<br>%{value:,.2f} €<extra></extra>",
 				)
-				_show_wealth_chart(st, treemap, height=440)
+				_show_wealth_chart(st, treemap, height=CHART_HEIGHT)
 			else:
 				st.info("No positive asset balances are available for this snapshot.")
 
@@ -299,42 +306,33 @@ def display_main_window(st, df):
 					cliponaxis=False,
 					hovertemplate="%{y}<br>%{x:+,.2f} €<extra></extra>",
 				)
-				_show_wealth_chart(st, component_change, height=360)
+				_show_wealth_chart(st, component_change, height=CHART_HEIGHT)
 	with balance_col:
 		if "Balance of the month" in history.columns:
 			with st.container(border=True):
 				balance = history[["Date", "Balance of the month"]].copy()
 				balance["Average"] = balance["Balance of the month"].rolling(12, min_periods=1).mean()
-				balance_chart = go.Figure()
-				balance_chart.add_trace(
-					go.Bar(
-						x=balance["Date"],
-						y=balance["Balance of the month"],
-						name="Monthly balance",
-						marker_color=[
-							"#10b981" if value >= 0 else "#ef4444"
-							for value in balance["Balance of the month"]
-						],
-						hovertemplate="%{x|%b %Y}<br>Balance: %{y:,.2f} €<extra></extra>",
-					)
+				chart_config = Path(__file__).resolve().parent / "utils"
+				with (chart_config / "monthly_balance_chart_options.json").open(encoding="utf-8") as config_file:
+					balance_options = json.load(config_file)
+				balance_base = balance_options["baseOption"]
+				balance_base["tooltip"]["formatter"] = JsCode(
+					(chart_config / "wealth_chart_tooltip.js").read_text(encoding="utf-8")
+				).js_code
+				balance_base["xAxis"]["data"] = pd.to_datetime(balance["Date"]).dt.strftime("%b %Y").tolist()
+				balance_base["series"][0]["data"] = [
+					{
+						"value": value,
+						"itemStyle": {"color": "#10b981" if value >= 0 else "#ef4444"},
+					}
+					for value in balance["Balance of the month"].tolist()
+				]
+				balance_base["series"][1]["data"] = balance["Average"].tolist()
+				st_echarts(
+					options=balance_options,
+					height=f"{CHART_HEIGHT}px",
+					width="100%",
 				)
-				balance_chart.add_trace(
-					go.Scatter(
-						x=balance["Date"],
-						y=balance["Average"],
-						name="12-month average",
-						mode="lines",
-						line={"color": "#0f172a", "width": 2},
-					)
-				)
-				balance_chart.update_layout(
-					title="Monthly balance & average",
-					hovermode="x unified",
-					yaxis_title="Value (€)",
-					xaxis={"tickformat": "%b %Y"},
-				)
-				balance_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
-				_show_wealth_chart(st, balance_chart, height=360)
 
 	with st.expander("Snapshot details"):
 		details = pd.DataFrame(
@@ -442,7 +440,7 @@ def display_main_window(st, df):
 				xaxis={"tickformat": "%b %Y"},
 			)
 			drawdown_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
-			_show_wealth_chart(st, drawdown_chart, height=390)
+			_show_wealth_chart(st, drawdown_chart, height=CHART_HEIGHT)
 	with composition_col:
 		with st.container(border=True):
 			composition_columns = [
@@ -487,7 +485,7 @@ def display_main_window(st, df):
 				hovertemplate="%{x|%b %Y}<br>%{fullData.name}: %{y:,.2f} €<extra></extra>",
 				line={"width": 0.5},
 			)
-			_show_wealth_chart(st, composition_chart, height=390)
+			_show_wealth_chart(st, composition_chart, height=CHART_HEIGHT)
 
 	liquidity_col, distribution_col = st.columns([1, 1.25])
 	with liquidity_col:
@@ -520,7 +518,7 @@ def display_main_window(st, df):
 				xaxis={"tickformat": "%b %Y"},
 			)
 			liquidity_chart.add_hline(y=0, line_width=1, line_dash="dot", line_color="#94a3b8")
-			_show_wealth_chart(st, liquidity_chart, height=390)
+			_show_wealth_chart(st, liquidity_chart, height=CHART_HEIGHT)
 	with distribution_col:
 		with st.container(border=True):
 			change_history = analysis.dropna(subset=["Snapshot change"]).copy()
@@ -548,7 +546,7 @@ def display_main_window(st, df):
 					opacity=0.72,
 					marker={"line": {"width": 0.5, "color": "white"}},
 				)
-				_show_wealth_chart(st, change_chart, height=390)
+				_show_wealth_chart(st, change_chart, height=CHART_HEIGHT)
 			else:
 				st.info("At least two snapshots are needed to analyze wealth changes.")
 
@@ -713,7 +711,7 @@ def display_forecast_window(st, df):
 	projection_chart.update_traces(
 		hovertemplate="%{x|%b %Y}<br>%{y:,.2f} €<extra>%{fullData.name}</extra>",
 	)
-	_show_wealth_chart(st, projection_chart, height=500)
+	_show_wealth_chart(st, projection_chart, height=CHART_HEIGHT)
 
 	st.markdown("#### Held-out backtest")
 	st.caption(
@@ -763,7 +761,7 @@ def display_forecast_window(st, df):
 	backtest_columns = st.columns([1.2, 1])
 	with backtest_columns[0]:
 		with st.container(border=True):
-			_show_wealth_chart(st, backtest_chart, height=420)
+			_show_wealth_chart(st, backtest_chart, height=CHART_HEIGHT)
 	with backtest_columns[1]:
 		with st.container(border=True):
 			st.dataframe(
