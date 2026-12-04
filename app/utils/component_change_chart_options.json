@@ -1,0 +1,155 @@
+{
+  "baseOption": {
+    "animation": false,
+    "title": {
+      "text": "Change since previous snapshot",
+      "left": 8,
+      "top": 4,
+      "textStyle": {
+        "color": "#0f172a",
+        "fontSize": 17,
+        "fontWeight": 600
+      }
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "axisPointer": {
+        "type": "shadow"
+      }
+    },
+    "grid": {
+      "left": 112,
+      "right": 94,
+      "top": 48,
+      "bottom": 28,
+      "containLabel": true
+    },
+    "xAxis": {
+      "type": "value",
+      "min": 0,
+      "max": 1,
+      "axisLabel": {
+        "color": "#64748b",
+        "hideOverlap": true
+      },
+      "axisLine": {
+        "lineStyle": {
+          "color": "#cbd5e1"
+        }
+      },
+      "splitLine": {
+        "lineStyle": {
+          "color": "#edf2f7"
+        }
+      }
+    },
+    "yAxis": {
+      "type": "category",
+      "data": [],
+      "axisTick": {
+        "show": false
+      },
+      "axisLine": {
+        "show": false
+      },
+      "axisLabel": {
+        "color": "#475569",
+        "fontSize": 11
+      }
+    },
+    "series": [
+      {
+        "name": "Change",
+        "type": "bar",
+        "data": [],
+        "barMaxWidth": 26,
+        "itemStyle": {
+          "color": {
+            "type": "linear",
+            "x": 1,
+            "y": 0,
+            "x2": 0,
+            "y2": 0,
+            "colorStops": [
+              {
+                "offset": 0,
+                "color": "#10b981"
+              },
+              {
+                "offset": 0.5,
+                "color": "#e2e8f0"
+              },
+              {
+                "offset": 1,
+                "color": "#ef4444"
+              }
+            ]
+          },
+          "borderRadius": [
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "label": {
+          "show": true,
+          "position": "right",
+          "distance": 8,
+          "color": "#334155",
+          "fontSize": 10,
+          "formatter": "{c} €"
+        },
+        "markLine": {
+          "symbol": "none",
+          "label": {
+            "show": false
+          },
+          "lineStyle": {
+            "color": "#94a3b8",
+            "width": 1.5
+          },
+          "data": [
+            {
+              "xAxis": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "media": [
+    {
+      "query": {
+        "maxWidth": 480
+      },
+      "option": {
+        "title": {
+          "textStyle": {
+            "fontSize": 13
+          }
+        },
+        "grid": {
+          "left": 88,
+          "right": 82,
+          "top": 40,
+          "bottom": 24
+        },
+        "yAxis": {
+          "axisLabel": {
+            "fontSize": 10
+          }
+        },
+        "series": [
+          {
+            "barMaxWidth": 22,
+            "label": {
+              "fontSize": 9,
+              "distance": 5
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

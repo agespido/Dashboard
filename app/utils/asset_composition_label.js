@@ -1,0 +1,1 @@
+function(params) { return params.name + '\n€' + Number(params.value).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '\n' + Number(params.data.percent).toFixed(2) + '%'; }

@@ -1,0 +1,1 @@
+function(params) { return '<b>' + params.name + '</b><br/>' + Number(params.value).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €<br/>' + Number(params.data.percent).toFixed(2) + '%'; }

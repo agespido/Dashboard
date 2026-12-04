@@ -12,6 +12,7 @@ from utils.inputs import get_date_from_slider, get_monthly_expenses_from_slider
 from utils.kpis import format_kpi_value
 from utils.income_spending import display_income_spending_window
 from utils.forecasting import MODEL_NAMES, forecast_net_worth
+from utils.main_chart_options import build_asset_composition_options, build_component_change_options
 from utils.advanced_wealth_charts import (
 	build_composition_chart_options,
 	build_distribution_chart_options,
@@ -244,25 +245,11 @@ def display_main_window(st, df):
 				]
 			)
 			if not allocation.empty:
-				treemap = px.treemap(
-					allocation,
-					path=["Asset"],
-					values="Value",
-					color="Asset",
-					color_discrete_map={
-						"Cash": "#14b8a6",
-						"Stocks": "#3b82f6",
-						"Crypto": "#8b5cf6",
-						"Home equity": "#f59e0b",
-						"Blocked": "#94a3b8",
-					},
-					title="Asset composition",
+				st_echarts(
+					options=build_asset_composition_options(allocation),
+					height=f"{CHART_HEIGHT}px",
+					width="100%",
 				)
-				treemap.update_traces(
-					texttemplate="<b>%{label}</b><br>%{value:,.2f} €<br>%{percentRoot:.2%}",
-					hovertemplate="%{label}<br>%{value:,.2f} €<extra></extra>",
-				)
-				_show_wealth_chart(st, treemap, height=CHART_HEIGHT)
 			else:
 				st.info("No positive asset balances are available for this snapshot.")
 
@@ -286,33 +273,11 @@ def display_main_window(st, df):
 				old_value = float(previous[column]) if previous is not None else 0
 				change_data.append({"Component": label, "Change": round(value - old_value, 2)})
 			if change_data:
-				component_change = px.bar(
-					pd.DataFrame(change_data).sort_values("Change"),
-					x="Change",
-					y="Component",
-					orientation="h",
-					color="Change",
-					color_continuous_scale=["#ef4444", "#e2e8f0", "#10b981"],
-					color_continuous_midpoint=0,
-					title="Change since previous snapshot",
-					labels={"Change": "Change (€)", "Component": ""},
+				st_echarts(
+					options=build_component_change_options(change_data),
+					height=f"{CHART_HEIGHT}px",
+					width="100%",
 				)
-				component_change.update_layout(coloraxis_showscale=False)
-				component_change.update_layout(
-					xaxis={
-						"zeroline": True,
-						"zerolinewidth": 2,
-						"zerolinecolor": "#94a3b8",
-						"tickformat": ",.2f",
-					},
-				)
-				component_change.update_traces(
-					texttemplate="%{x:+,.2f} €",
-					textposition="outside",
-					cliponaxis=False,
-					hovertemplate="%{y}<br>%{x:+,.2f} €<extra></extra>",
-				)
-				_show_wealth_chart(st, component_change, height=CHART_HEIGHT)
 	with balance_col:
 		if "Balance of the month" in history.columns:
 			with st.container(border=True):
