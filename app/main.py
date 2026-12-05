@@ -74,12 +74,15 @@ def _build_wealth_analysis(history):
 		start=pd.Series(0, index=analysis.index, dtype=float),
 	)
 	asset_components = [
-		column for column in ("Cash", "Stocks", "Crypto", "Home equity", "Blocked")
+		column for column in ("Cash", "Stocks", "Crypto", "House", "Blocked")
 		if column in analysis
 	]
 	analysis["Gross assets"] = analysis[asset_components].clip(lower=0).sum(axis=1)
 	analysis["Debt / assets (%)"] = (
 		analysis["Debt"].div(analysis["Gross assets"].where(analysis["Gross assets"] != 0)) * 100
+	)
+	analysis["Debt / liquid assets (%)"] = (
+		analysis["Debt"].div(analysis["Liquid assets"].where(analysis["Liquid assets"] != 0)) * 100
 	)
 	analysis["Snapshot change"] = analysis["Total"].diff()
 	analysis["Snapshot change (%)"] = analysis["Total"].pct_change(fill_method=None) * 100
@@ -401,6 +404,24 @@ def display_main_window(st, df):
 				options=build_composition_chart_options(analysis),
 				height=f"{CHART_HEIGHT}px",
 				width="100%",
+			)
+
+	with st.container(border=True):
+		st.markdown("#### Debt ratios")
+		debt_to_assets, debt_to_liquid_assets = st.columns(2)
+		with debt_to_assets:
+			ratio = analysis["Debt / assets (%)"].iloc[-1]
+			st.metric(
+				"Debt / total assets",
+				f"{ratio:.1f}%" if pd.notna(ratio) else "Unavailable",
+				help="Debt divided by all gross assets: cash, stocks, crypto, house value, and blocked assets.",
+			)
+		with debt_to_liquid_assets:
+			ratio = analysis["Debt / liquid assets (%)"].iloc[-1]
+			st.metric(
+				"Debt / liquid assets",
+				f"{ratio:.1f}%" if pd.notna(ratio) else "Unavailable",
+				help="Debt divided by liquid assets: cash, stocks, and crypto.",
 			)
 
 	liquidity_col, distribution_col = st.columns([1, 1.25])

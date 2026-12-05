@@ -55,8 +55,9 @@ def build_composition_chart_options(analysis):
 def build_liquidity_chart_options(analysis):
 	options = _load_chart_options("advanced_liquidity_chart_options.json")
 	options["baseOption"]["xAxis"]["data"] = _date_labels(analysis["Date"])
-	options["baseOption"]["series"][0]["data"] = analysis["Liquid assets"].tolist()
-	options["baseOption"]["series"][1]["data"] = analysis["Debt"].tolist()
+	options["baseOption"]["series"][0]["data"] = analysis["Gross assets"].tolist()
+	options["baseOption"]["series"][1]["data"] = analysis["Liquid assets"].tolist()
+	options["baseOption"]["series"][2]["data"] = analysis["Debt"].tolist()
 	return options
 
 

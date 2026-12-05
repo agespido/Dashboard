@@ -2,7 +2,7 @@
   "baseOption": {
     "animation": false,
     "title": {
-      "text": "Liquid assets vs. debt",
+      "text": "Assets vs. Debt",
       "left": 8,
       "top": 4,
       "textStyle": {
@@ -20,6 +20,9 @@
     "legend": {
       "top": 30,
       "left": 8,
+      "selected": {
+        "All assets": false
+      },
       "itemWidth": 14,
       "itemHeight": 10,
       "textStyle": {
@@ -67,20 +70,33 @@
     },
     "series": [
       {
-        "name": "Cash + stocks + crypto",
+        "name": "All assets",
+        "type": "line",
+        "data": [],
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#2563eb"
+        },
+        "itemStyle": {
+          "color": "#2563eb"
+        },
+        "areaStyle": {
+          "color": "rgba(37, 99, 235, 0.10)"
+        }
+      },
+      {
+        "name": "Liquid assets",
         "type": "line",
         "data": [],
         "smooth": true,
         "symbol": "none",
         "lineStyle": {
           "color": "#0ea5e9",
-          "width": 3
+          "width": 2
         },
         "itemStyle": {
           "color": "#0ea5e9"
-        },
-        "areaStyle": {
-          "color": "rgba(14, 165, 233, 0.12)"
         }
       },
       {
