@@ -678,6 +678,13 @@ def main():
 	# Add a column for the difference between the house value and the mortgage
 	df['Home Equity'] = abs(df['House']) - abs(df['Debt'])
 
+	logo_center = st.columns([1, 2, 1])[1]
+	with logo_center:
+		st.image(
+			str(Path(__file__).resolve().parent / "assets" / "logo.jpeg"),
+			use_column_width=True,
+		)
+
 	# Create the dashboard tabs
 	tab1, tab2, tab3, tab4, tab5 = st.tabs(
 		["Main", "Forecast", "Add new record", "Raw data", "Income vs. spending vs. investment"]
