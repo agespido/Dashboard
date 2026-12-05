@@ -130,10 +130,11 @@
           }
         },
         "grid": {
-          "left": 88,
-          "right": 82,
+          "left": 76,
+          "right": 8,
           "top": 40,
-          "bottom": 24
+          "bottom": 24,
+          "containLabel": false
         },
         "yAxis": {
           "axisLabel": {
