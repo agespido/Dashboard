@@ -93,6 +93,21 @@
           "borderColor": "#ffffff",
           "borderWidth": 0.5
         }
+      },
+      {
+        "name": "Normal distribution",
+        "type": "line",
+        "data": [],
+        "smooth": true,
+        "symbol": "none",
+        "lineStyle": {
+          "color": "#8b5cf6",
+          "width": 3
+        },
+        "itemStyle": {
+          "color": "#8b5cf6"
+        },
+        "z": 3
       }
     ]
   },

@@ -75,9 +75,22 @@ def build_distribution_chart_options(change_history):
 	bin_edges = np.arange(start, end + interval, interval)
 	counts_increase, _ = np.histogram(changes[changes >= 0], bins=bin_edges)
 	counts_decrease, _ = np.histogram(changes[changes < 0], bins=bin_edges)
+	bin_centers = (bin_edges[:-1] + bin_edges[1:]) / 2
+	standard_deviation = changes.std()
+	if standard_deviation > 0:
+		standardized = (bin_centers - changes.mean()) / standard_deviation
+		gaussian_counts = (
+			len(changes)
+			* interval
+			* np.exp(-0.5 * standardized**2)
+			/ (standard_deviation * np.sqrt(2 * np.pi))
+		)
+	else:
+		gaussian_counts = np.zeros_like(bin_centers)
 	options["baseOption"]["xAxis"]["data"] = [
 		f"{left:,.0f} to {right:,.0f}" for left, right in zip(bin_edges[:-1], bin_edges[1:])
 	]
 	options["baseOption"]["series"][0]["data"] = counts_increase.tolist()
 	options["baseOption"]["series"][1]["data"] = counts_decrease.tolist()
+	options["baseOption"]["series"][2]["data"] = gaussian_counts.tolist()
 	return options
