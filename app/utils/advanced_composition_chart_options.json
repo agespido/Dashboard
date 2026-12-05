@@ -77,6 +77,9 @@
           "color": "#14b8a6",
           "width": 1
         },
+        "itemStyle": {
+          "color": "#14b8a6"
+        },
         "areaStyle": {
           "opacity": 0.86
         }
@@ -91,6 +94,9 @@
         "lineStyle": {
           "color": "#3b82f6",
           "width": 1
+        },
+        "itemStyle": {
+          "color": "#3b82f6"
         },
         "areaStyle": {
           "opacity": 0.86
@@ -107,6 +113,9 @@
           "color": "#8b5cf6",
           "width": 1
         },
+        "itemStyle": {
+          "color": "#8b5cf6"
+        },
         "areaStyle": {
           "opacity": 0.86
         }
@@ -122,6 +131,9 @@
           "color": "#f59e0b",
           "width": 1
         },
+        "itemStyle": {
+          "color": "#f59e0b"
+        },
         "areaStyle": {
           "opacity": 0.86
         }
@@ -136,6 +148,9 @@
         "lineStyle": {
           "color": "#94a3b8",
           "width": 1
+        },
+        "itemStyle": {
+          "color": "#94a3b8"
         },
         "areaStyle": {
           "opacity": 0.86

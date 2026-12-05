@@ -82,6 +82,9 @@
           "width": 2,
           "type": "dashed"
         },
+        "itemStyle": {
+          "color": "#f0a85e"
+        },
         "z": 3
       }
     ]

@@ -68,6 +68,9 @@
         "type": "bar",
         "data": [],
         "barMaxWidth": 36,
+        "itemStyle": {
+          "color": "#10b981"
+        },
         "markLine": {
           "symbol": "none",
           "label": {
@@ -94,6 +97,9 @@
         "lineStyle": {
           "color": "#00A8E8",
           "width": 2
+        },
+        "itemStyle": {
+          "color": "#00A8E8"
         },
         "z": 3
       }
