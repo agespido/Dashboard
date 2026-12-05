@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from .data_backup import commit_and_push_database
+from .data_processing import recalculate_monthly_balance
 
 
 ACCOUNT_TYPES = ("Cash", "Stocks", "Crypto", "Other", "Debt", "House", "Blocked")
@@ -155,17 +156,20 @@ def _save_new_snapshot(csv_path, history_path, data, snapshot_date, record):
 	if any(str(item.get("Date", "")) == snapshot_date for item in records):
 		raise ValueError(f"A wealth snapshot already exists for {snapshot_date}.")
 
-	account_values = {account["name"]: account["value"] for account in data}
-	new_row = _build_snapshot_row(data, account_values, snapshot_date, csv_history)
+	derived_columns = {"Balance of the month", "MA 12m"}
 	for column in csv_history.columns:
-		if column != "Date":
+		if column != "Date" and column not in derived_columns:
 			csv_history[column] = pd.to_numeric(
 				csv_history[column], errors="raise"
 			).astype(float)
+	csv_history = recalculate_monthly_balance(csv_history)
+	account_values = {account["name"]: account["value"] for account in data}
+	new_row = _build_snapshot_row(data, account_values, snapshot_date, csv_history)
 	updated_csv = pd.concat(
 		[csv_history, pd.DataFrame([new_row])],
 		ignore_index=True,
 	)
+	updated_csv = recalculate_monthly_balance(updated_csv)
 	updated_records = [*records, _format_snapshot_values(record)]
 	_write_snapshot_pair(csv_path, history_path, updated_csv, updated_records)
 
@@ -186,6 +190,13 @@ def _update_latest_snapshot(
 	csv_path, history_path, accounts, records, csv_history, snapshot_date, account_values
 ):
 	_validate_latest_snapshot(records, csv_history)
+	derived_columns = {"Balance of the month", "MA 12m"}
+	for column in csv_history.columns:
+		if column != "Date" and column not in derived_columns:
+			csv_history[column] = pd.to_numeric(
+				csv_history[column], errors="raise"
+			).astype(float)
+	csv_history = recalculate_monthly_balance(csv_history)
 	parsed_date = pd.to_datetime(snapshot_date, format="%Y-%m-%d", errors="coerce")
 	if pd.isna(parsed_date):
 		raise ValueError("Enter a valid snapshot date.")
@@ -209,6 +220,7 @@ def _update_latest_snapshot(
 	updated_csv = csv_history.copy()
 	for column, value in new_row.items():
 		updated_csv.at[updated_csv.index[-1], column] = value
+	updated_csv = recalculate_monthly_balance(updated_csv)
 	updated_records = [*records[:-1], formatted_record]
 	_write_snapshot_pair(csv_path, history_path, updated_csv, updated_records)
 
@@ -225,7 +237,9 @@ def _delete_snapshot_at_index(csv_path, history_path, records, csv_history, inde
 	_write_snapshot_pair(
 		csv_path,
 		history_path,
-		csv_history.drop(csv_history.index[index]).reset_index(drop=True),
+		recalculate_monthly_balance(
+			csv_history.drop(csv_history.index[index]).reset_index(drop=True)
+		),
 		records[:index] + records[index + 1:],
 	)
 
@@ -535,6 +549,7 @@ def display_raw_data_window(st):
 		if csv_dates.isna().any():
 			raise ValueError(f"{csv_path} contains invalid dates.")
 		csv_history["Date"] = csv_dates.dt.strftime("%Y-%m-%d")
+		csv_history = recalculate_monthly_balance(csv_history)
 	except (OSError, json.JSONDecodeError, pd.errors.ParserError, ValueError) as error:
 		st.error(f"Could not load raw snapshot data: {error}")
 		return
