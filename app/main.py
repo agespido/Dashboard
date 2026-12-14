@@ -723,7 +723,7 @@ def main():
 	with logo_center:
 		st.image(
 			str(Path(__file__).resolve().parent / "assets" / "logo.jpeg"),
-			use_column_width=True,
+			width="stretch",
 		)
 
 	# Create the dashboard tabs
