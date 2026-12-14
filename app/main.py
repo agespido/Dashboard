@@ -406,24 +406,6 @@ def display_main_window(st, df):
 				width="100%",
 			)
 
-	with st.container(border=True):
-		st.markdown("#### Debt ratios")
-		debt_to_assets, debt_to_liquid_assets = st.columns(2)
-		with debt_to_assets:
-			ratio = analysis["Debt / assets (%)"].iloc[-1]
-			st.metric(
-				"Debt / total assets",
-				f"{ratio:.1f}%" if pd.notna(ratio) else "Unavailable",
-				help="Debt divided by all gross assets: cash, stocks, crypto, house value, and blocked assets.",
-			)
-		with debt_to_liquid_assets:
-			ratio = analysis["Debt / liquid assets (%)"].iloc[-1]
-			st.metric(
-				"Debt / liquid assets",
-				f"{ratio:.1f}%" if pd.notna(ratio) else "Unavailable",
-				help="Debt divided by liquid assets: cash, stocks, and crypto.",
-			)
-
 	liquidity_col, distribution_col = st.columns([1, 1.25])
 	with liquidity_col:
 		with st.container(border=True):
