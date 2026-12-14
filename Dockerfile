@@ -12,7 +12,9 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip3 install --no-cache-dir -r requirements.txt
+ENV PIP_DEFAULT_TIMEOUT=300
+ENV PIP_RETRIES=10
+RUN pip3 install --timeout 300 --retries 10 --no-cache-dir -r requirements.txt
 
 # Make port 8501 available to the world outside this container
 EXPOSE 8501
