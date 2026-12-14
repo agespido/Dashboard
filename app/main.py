@@ -56,6 +56,11 @@ def _show_wealth_chart(st, figure, height=CHART_HEIGHT):
 	)
 
 
+def _last_snapshot_on_or_before(history, cutoff):
+	eligible = history.loc[pd.to_datetime(history["Date"]) <= cutoff]
+	return eligible.iloc[-1] if not eligible.empty else None
+
+
 def _build_wealth_analysis(history):
 	analysis = history.copy()
 	analysis["Peak net worth"] = analysis["Total"].cummax()
@@ -365,15 +370,48 @@ def display_main_window(st, df):
 		annualized_growth = ((net_worth / initial_net_worth) ** (1 / elapsed_years) - 1) * 100
 	snapshot_changes = analysis["Snapshot change"].dropna()
 	change_volatility = snapshot_changes.std() if len(snapshot_changes) > 1 else None
-	period_change = net_worth - initial_net_worth
-	period_change_pct = (
-		(net_worth / initial_net_worth - 1) * 100 if initial_net_worth != 0 else None
+
+	current_date = pd.to_datetime(current["Date"])
+	current_month_end = current_date + pd.offsets.MonthEnd(0)
+	previous_month_end = current_date - pd.DateOffset(years=1)
+	previous_month_end = previous_month_end + pd.offsets.MonthEnd(0)
+	two_years_ago_month_end = current_date - pd.DateOffset(years=2)
+	two_years_ago_month_end = two_years_ago_month_end + pd.offsets.MonthEnd(0)
+
+	previous_year_snapshot = _last_snapshot_on_or_before(analysis, previous_month_end)
+	two_years_ago_snapshot = _last_snapshot_on_or_before(analysis, two_years_ago_month_end)
+
+	last_year_change = (
+		net_worth - float(previous_year_snapshot["Total"])
+		if previous_year_snapshot is not None
+		else None
 	)
+	previous_year_change = (
+		float(previous_year_snapshot["Total"])
+		- float(two_years_ago_snapshot["Total"])
+		if previous_year_snapshot is not None and two_years_ago_snapshot is not None
+		else None
+	)
+	change_difference = (
+		last_year_change - previous_year_change
+		if last_year_change is not None and previous_year_change is not None
+		else None
+	)
+
 	analysis_metrics = st.columns(4)
 	with analysis_metrics[0]:
 		with st.container(border=True):
-			st.metric("Net worth change", format_kpi_value(period_change))
-			st.caption(f"{period_change_pct:+.2f}% since {analysis['Date'].iloc[0]:%b %Y}" if period_change_pct is not None else "Percentage change unavailable")
+			st.metric(
+				"Change during the last year",
+				format_kpi_value(last_year_change) if last_year_change is not None else "—",
+				format_kpi_value(change_difference) if change_difference is not None else None,
+				help="The big number compares Dec 2025 with Dec 2026. The green text is the difference between that change and the Dec 2024–Dec 2025 change.",
+			)
+			st.caption(
+				f"Dec 2024–Dec 2025 difference: {format_kpi_value(previous_year_change)}"
+				if previous_year_change is not None
+				else "Previous-year comparison unavailable"
+			)
 	with analysis_metrics[1]:
 		with st.container(border=True):
 			st.metric(
