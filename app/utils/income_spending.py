@@ -289,7 +289,7 @@ def _style_chart(figure, height=380):
 def _show_chart(st, figure, height=380):
 	st.plotly_chart(
 		_style_chart(figure, height),
-		use_container_width=True,
+		width="stretch",
 		config={"displaylogo": False, "responsive": True},
 	)
 
@@ -402,7 +402,7 @@ def display_income_spending_window(st):
 		data=export_transactions.to_csv(index=False).encode("utf-8"),
 		file_name="filtered_transactions.csv",
 		mime="text/csv",
-		use_container_width=False,
+		width="content",
 	)
 
 	monthly_count = max(len(monthly), 1)
@@ -707,7 +707,7 @@ def display_income_spending_window(st):
 		)
 		st.dataframe(
 			monthly_statistics,
-			use_container_width=True,
+			width="stretch",
 			column_config={
 				column: st.column_config.NumberColumn(format="%.2f")
 				for column in monthly_statistics.columns
@@ -732,7 +732,7 @@ def display_income_spending_window(st):
 			monthly.drop(columns=["Year", "Month number"])
 			.set_index("Month")
 			.sort_index(ascending=False),
-			use_container_width=True,
+			width="stretch",
 			column_config={
 				column: st.column_config.NumberColumn(format="%.2f")
 				for column in (

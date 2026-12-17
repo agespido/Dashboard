@@ -51,7 +51,7 @@ def _style_wealth_chart(figure, height=CHART_HEIGHT):
 def _show_wealth_chart(st, figure, height=CHART_HEIGHT):
 	st.plotly_chart(
 		_style_wealth_chart(figure, height),
-		use_container_width=True,
+		width="stretch",
 		config={"displaylogo": False, "responsive": True},
 	)
 
@@ -333,7 +333,7 @@ def display_main_window(st, df):
 		st.dataframe(
 			details,
 			hide_index=True,
-			use_container_width=True,
+			width="stretch",
 			column_config={"Value": st.column_config.NumberColumn(format="%.2f €")},
 		)
 		snapshot_export = history.copy()
@@ -343,7 +343,7 @@ def display_main_window(st, df):
 			data=snapshot_export.to_csv(index=False, float_format="%.2f").encode("utf-8"),
 			file_name="wealth_history.csv",
 			mime="text/csv",
-			use_container_width=True,
+			width="stretch",
 		)
 
 	st.markdown("#### Advanced wealth insights")
@@ -681,7 +681,7 @@ def display_forecast_window(st, df):
 			st.dataframe(
 				result["metrics"],
 				hide_index=True,
-				use_container_width=True,
+				width="stretch",
 				column_config={
 					"MAE": st.column_config.NumberColumn(format="%.2f €"),
 					"RMSE": st.column_config.NumberColumn(format="%.2f €"),
@@ -694,7 +694,7 @@ def display_forecast_window(st, df):
 		st.dataframe(
 			projection[["Date", *MODEL_NAMES, "Model consensus"]],
 			hide_index=True,
-			use_container_width=True,
+			width="stretch",
 			column_config={
 				name: st.column_config.NumberColumn(format="%.2f €")
 				for name in [*MODEL_NAMES, "Model consensus"]

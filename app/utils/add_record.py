@@ -299,7 +299,7 @@ def _display_account_manager(accounts, account_path, history_path):
 	with title:
 		st.caption("Type and currency are saved as account metadata.")
 	with add_column:
-		if st.button("+ Add account", key="add_account_button", use_container_width=True):
+		if st.button("+ Add account", key="add_account_button", width="stretch"):
 			st.session_state["account_action"] = ("add", None)
 
 	for account in accounts:
@@ -373,10 +373,10 @@ def _display_account_manager(accounts, account_path, history_path):
 				save_account = st.form_submit_button(
 					"Save changes" if is_editing else "Add account",
 					type="primary",
-					use_container_width=True,
+					width="stretch",
 				)
 			with cancel_col:
-				cancel_account = st.form_submit_button("Cancel", use_container_width=True)
+				cancel_account = st.form_submit_button("Cancel", width="stretch")
 
 		if cancel_account:
 			st.session_state.pop("account_action", None)
@@ -525,7 +525,7 @@ def display_new_record_window(st):
 				]
 			),
 			hide_index=True,
-			use_container_width=True,
+			width="stretch",
 			column_config={"Balance": st.column_config.NumberColumn(format="%.2f")},
 		)
 
@@ -562,7 +562,7 @@ def display_raw_data_window(st):
 	)
 	display_history = csv_history.copy()
 	if len(records) != len(csv_history):
-		st.dataframe(display_history, hide_index=True, use_container_width=True)
+		st.dataframe(display_history, hide_index=True, width="stretch")
 		st.error(
 			"Snapshot counts differ between files; raw editing is disabled until "
 			"the mismatch is resolved."
@@ -572,7 +572,7 @@ def display_raw_data_window(st):
 	st.dataframe(
 		display_history,
 		hide_index=True,
-		use_container_width=True,
+		width="stretch",
 		column_config={
 			column: st.column_config.NumberColumn(format="%.2f")
 			for column in display_history.columns
