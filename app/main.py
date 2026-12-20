@@ -2,16 +2,12 @@ import json
 import streamlit as st
 from pathlib import Path
 import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
 from streamlit_echarts import JsCode, st_echarts
 
 from utils.add_record import display_new_record_window, display_raw_data_window
 from utils.data_processing import get_csv_to_df
 from utils.inputs import get_date_from_slider, get_monthly_expenses_from_slider
 from utils.kpis import format_kpi_value
-from utils.income_spending import display_income_spending_window
-from utils.forecasting import MODEL_NAMES, forecast_net_worth
 from utils.main_chart_options import build_asset_composition_options, build_component_change_options
 from utils.advanced_wealth_charts import (
 	build_composition_chart_options,
@@ -465,6 +461,10 @@ def display_main_window(st, df):
 				st.info("At least two snapshots are needed to analyze wealth changes.")
 
 def display_forecast_window(st, df):
+	import plotly.graph_objects as go
+
+	from utils.forecasting import MODEL_NAMES, forecast_net_worth
+
 	st.markdown("## Net worth forecast lab")
 	st.caption(
 		"Compare trend-based scenarios, see how they performed on recent history, "
@@ -702,6 +702,11 @@ def display_forecast_window(st, df):
 		)
 
 
+@st.cache_data(show_spinner=False, max_entries=2)
+def _load_wealth_history(csv_path, modified_ns, file_size):
+		return get_csv_to_df(csv_path)
+
+
 def main():
 	"""
 	Main function for creating a financial dashboard using Streamlit.
@@ -714,7 +719,12 @@ def main():
 
 	# Load the wealth history from CSV
 	csv_file = Path(__file__).resolve().parent / "database" / "data.csv"
-	df = get_csv_to_df(str(csv_file))
+	csv_stat = csv_file.stat()
+	df = _load_wealth_history(
+		str(csv_file),
+		csv_stat.st_mtime_ns,
+		csv_stat.st_size,
+	)
 
 	# Add a column for the difference between the house value and the mortgage
 	df['Home Equity'] = abs(df['House']) - abs(df['Debt'])
@@ -727,19 +737,27 @@ def main():
 		)
 
 	# Create the dashboard tabs
-	tab1, tab2, tab3, tab4, tab5 = st.tabs(
-		["Main", "Forecast", "Add new record", "Raw data", "Income vs. spending vs. investment"]
+	tabs = st.tabs(
+		["Main", "Forecast", "Add new record", "Raw data", "Income vs. spending vs. investment"],
+		on_change="rerun",
 	)
-	with tab1:
-		display_main_window(st, df)	
-	with tab2:
-		display_forecast_window(st, df)
-	with tab3:
-		display_new_record_window(st)
-	with tab4:
-		display_raw_data_window(st)
-	with tab5:
-		display_income_spending_window(st)
+	if tabs[0].open:
+		with tabs[0]:
+			display_main_window(st, df)
+	if tabs[1].open:
+		with tabs[1]:
+			display_forecast_window(st, df)
+	if tabs[2].open:
+		with tabs[2]:
+			display_new_record_window(st)
+	if tabs[3].open:
+		with tabs[3]:
+			display_raw_data_window(st)
+	if tabs[4].open:
+		with tabs[4]:
+			from utils.income_spending import display_income_spending_window
+
+			display_income_spending_window(st)
 
 if __name__ == '__main__':
 	main()

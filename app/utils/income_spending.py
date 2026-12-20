@@ -1,4 +1,5 @@
 import calendar
+from io import BytesIO
 import re
 import unicodedata
 from zipfile import BadZipFile
@@ -49,56 +50,68 @@ def _column_index(header, kind):
 	return None
 
 
-def read_income_spending_workbook(uploaded_file):
-	"""Read income and spending sheets from an uploaded financial workbook."""
-	sheets = pd.read_excel(uploaded_file, sheet_name=None, header=None)
+@st.cache_data(show_spinner=False, ttl=3600, max_entries=1)
+def _parse_income_spending_workbook(workbook_bytes):
 	transactions = []
 	found_types = set()
 
-	for sheet_name, raw_sheet in sheets.items():
-		transaction_type = _sheet_type(sheet_name)
-		if transaction_type is None:
-			continue
+	with pd.ExcelFile(BytesIO(workbook_bytes)) as workbook:
+		for sheet_name in workbook.sheet_names:
+			transaction_type = _sheet_type(sheet_name)
+			if transaction_type is None:
+				continue
 
-		header_row = None
-		column_indexes = None
-		for row_index in range(min(len(raw_sheet), 10)):
-			header = raw_sheet.iloc[row_index].tolist()
-			indexes = {
-				kind: _column_index(header, kind)
-				for kind in ("date", "category", "amount", "currency")
-			}
-			if all(indexes[kind] is not None for kind in ("date", "category", "amount")):
-				header_row = row_index
-				column_indexes = indexes
-				break
-
-		if header_row is None:
-			raise ValueError(
-				f"Could not find date, category, and amount columns in the "
-				f"'{sheet_name}' sheet."
+			header_sample = workbook.parse(
+				sheet_name,
+				header=None,
+				nrows=10,
 			)
+			header_row = None
+			column_indexes = None
+			for row_index in range(len(header_sample)):
+				header = header_sample.iloc[row_index].tolist()
+				indexes = {
+					kind: _column_index(header, kind)
+					for kind in ("date", "category", "amount", "currency")
+				}
+				if all(indexes[kind] is not None for kind in ("date", "category", "amount")):
+					header_row = row_index
+					column_indexes = indexes
+					break
 
-		selected_columns = [
-			(kind, index) for kind, index in column_indexes.items() if index is not None
-		]
-		data = raw_sheet.iloc[header_row + 1:, [index for _, index in selected_columns]].copy()
-		data.columns = [kind.title() for kind, _ in selected_columns]
-		data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
-		data["Amount"] = pd.to_numeric(data["Amount"], errors="coerce")
-		has_transaction_data = data[["Date", "Category", "Amount"]].notna().any(axis=1)
-		invalid_rows = has_transaction_data & (data["Date"].isna() | data["Amount"].isna())
-		if invalid_rows.any():
-			raise ValueError(
-				f"The '{sheet_name}' sheet has {int(invalid_rows.sum())} transaction "
-				"row(s) with an invalid date or amount."
+			if header_row is None:
+				raise ValueError(
+					f"Could not find date, category, and amount columns in the "
+					f"'{sheet_name}' sheet."
+				)
+
+			selected_columns = [
+				(kind, index) for kind, index in column_indexes.items() if index is not None
+			]
+			selected_by_index = sorted(selected_columns, key=lambda item: item[1])
+			data = workbook.parse(
+				sheet_name,
+				header=None,
+				skiprows=header_row + 1,
+				usecols=[index for _, index in selected_by_index],
+				names=[kind.title() for kind, _ in selected_by_index],
 			)
-		data = data.loc[has_transaction_data].copy()
-		data["Category"] = data["Category"].fillna("Uncategorized").astype(str).str.strip()
-		data["Amount"] = data["Amount"].abs()
-		data["Workbook type"] = transaction_type
-		transactions.append(data)
-		found_types.add(transaction_type)
+			data = data[[kind.title() for kind, _ in selected_columns]]
+			data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
+			data["Amount"] = pd.to_numeric(data["Amount"], errors="coerce")
+			has_transaction_data = data[["Date", "Category", "Amount"]].notna().any(axis=1)
+			invalid_rows = has_transaction_data & (data["Date"].isna() | data["Amount"].isna())
+			if invalid_rows.any():
+				raise ValueError(
+					f"The '{sheet_name}' sheet has {int(invalid_rows.sum())} transaction "
+					"row(s) with an invalid date or amount."
+				)
+			data = data.loc[has_transaction_data].copy()
+			data["Category"] = data["Category"].fillna("Uncategorized").astype(str).str.strip()
+			data["Amount"] = data["Amount"].abs()
+			data["Workbook type"] = transaction_type
+			transactions.append(data)
+			found_types.add(transaction_type)
 
 	if not transactions or found_types != {"Income", "Spending"}:
 		raise ValueError(
@@ -107,6 +120,11 @@ def read_income_spending_workbook(uploaded_file):
 		)
 
 	return pd.concat(transactions, ignore_index=True)
+
+
+def read_income_spending_workbook(uploaded_file):
+	"""Read income and spending sheets from an uploaded financial workbook."""
+	return _parse_income_spending_workbook(uploaded_file.getvalue())
 
 
 def get_investment_categories(transactions):

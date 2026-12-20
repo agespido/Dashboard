@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import streamlit as st
 from sklearn.linear_model import LinearRegression
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
@@ -89,6 +90,7 @@ def _forecast_model(name, history, steps):
 	return _recursive_forecast(model, history, steps)
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
 def forecast_net_worth(df, horizon=12):
 	"""Backtest and forecast net worth using linear regression and Holt trend."""
 	monthly = monthly_net_worth(df)
