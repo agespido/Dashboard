@@ -51,54 +51,71 @@ def _column_index(header, kind):
 
 def read_income_spending_workbook(uploaded_file):
 	"""Read income and spending sheets from an uploaded financial workbook."""
-	sheets = pd.read_excel(uploaded_file, sheet_name=None, header=None)
 	transactions = []
 	found_types = set()
 
-	for sheet_name, raw_sheet in sheets.items():
-		transaction_type = _sheet_type(sheet_name)
-		if transaction_type is None:
-			continue
+	with pd.ExcelFile(uploaded_file) as workbook:
+		for sheet_name in workbook.sheet_names:
+			transaction_type = _sheet_type(sheet_name)
+			if transaction_type is None:
+				continue
 
-		header_row = None
-		column_indexes = None
-		for row_index in range(min(len(raw_sheet), 10)):
-			header = raw_sheet.iloc[row_index].tolist()
-			indexes = {
-				kind: _column_index(header, kind)
-				for kind in ("date", "category", "amount", "currency")
-			}
-			if all(indexes[kind] is not None for kind in ("date", "category", "amount")):
-				header_row = row_index
-				column_indexes = indexes
-				break
-
-		if header_row is None:
-			raise ValueError(
-				f"Could not find date, category, and amount columns in the "
-				f"'{sheet_name}' sheet."
+			header_preview = pd.read_excel(
+				workbook,
+				sheet_name=sheet_name,
+				header=None,
+				nrows=10,
 			)
+			header_row = None
+			column_indexes = None
+			for row_index in range(len(header_preview)):
+				header = header_preview.iloc[row_index].tolist()
+				indexes = {
+					kind: _column_index(header, kind)
+					for kind in ("date", "category", "amount", "currency")
+				}
+				if all(indexes[kind] is not None for kind in ("date", "category", "amount")):
+					header_row = row_index
+					column_indexes = indexes
+					break
 
-		selected_columns = [
-			(kind, index) for kind, index in column_indexes.items() if index is not None
-		]
-		data = raw_sheet.iloc[header_row + 1:, [index for _, index in selected_columns]].copy()
-		data.columns = [kind.title() for kind, _ in selected_columns]
-		data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
-		data["Amount"] = pd.to_numeric(data["Amount"], errors="coerce")
-		has_transaction_data = data[["Date", "Category", "Amount"]].notna().any(axis=1)
-		invalid_rows = has_transaction_data & (data["Date"].isna() | data["Amount"].isna())
-		if invalid_rows.any():
-			raise ValueError(
-				f"The '{sheet_name}' sheet has {int(invalid_rows.sum())} transaction "
-				"row(s) with an invalid date or amount."
+			if header_row is None:
+				raise ValueError(
+					f"Could not find date, category, and amount columns in the "
+					f"'{sheet_name}' sheet."
+				)
+
+			selected_columns = sorted(
+				(
+					(kind, index)
+					for kind, index in column_indexes.items()
+					if index is not None
+				),
+				key=lambda column: column[1],
 			)
-		data = data.loc[has_transaction_data].copy()
-		data["Category"] = data["Category"].fillna("Uncategorized").astype(str).str.strip()
-		data["Amount"] = data["Amount"].abs()
-		data["Workbook type"] = transaction_type
-		transactions.append(data)
-		found_types.add(transaction_type)
+			data = pd.read_excel(
+				workbook,
+				sheet_name=sheet_name,
+				header=None,
+				skiprows=header_row + 1,
+				usecols=[index for _, index in selected_columns],
+			)
+			data.columns = [kind.title() for kind, _ in selected_columns]
+			data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
+			data["Amount"] = pd.to_numeric(data["Amount"], errors="coerce")
+			has_transaction_data = data[["Date", "Category", "Amount"]].notna().any(axis=1)
+			invalid_rows = has_transaction_data & (data["Date"].isna() | data["Amount"].isna())
+			if invalid_rows.any():
+				raise ValueError(
+					f"The '{sheet_name}' sheet has {int(invalid_rows.sum())} transaction "
+					"row(s) with an invalid date or amount."
+				)
+			data = data.loc[has_transaction_data].copy()
+			data["Category"] = data["Category"].fillna("Uncategorized").astype(str).str.strip()
+			data["Amount"] = data["Amount"].abs()
+			data["Workbook type"] = transaction_type
+			transactions.append(data)
+			found_types.add(transaction_type)
 
 	if not transactions or found_types != {"Income", "Spending"}:
 		raise ValueError(
@@ -123,7 +140,16 @@ def summarize_transactions(
 	end_date=None,
 ):
 	investment_categories = {_normalize_text(category) for category in investment_categories}
-	summary = transactions.copy()
+	if start_date is not None and end_date is not None:
+		in_range = transactions["Date"].dt.date.between(start_date, end_date)
+		summary = transactions.loc[in_range].copy()
+	else:
+		summary = transactions.copy()
+	if summary.empty:
+		return summary, pd.DataFrame(
+			columns=["Month", "Income", "Spending", "Investment"]
+		)
+
 	is_investment = summary["Category"].map(
 		lambda category: _normalize_text(category) in investment_categories
 	)
@@ -349,19 +375,15 @@ def display_income_spending_window(st):
 	if start_date > end_date:
 		st.error("The start date must be on or before the end date.")
 		return
-	filtered_transactions = transactions[
-		transactions["Date"].dt.date.between(start_date, end_date)
-	].copy()
-	if filtered_transactions.empty:
-		st.warning("No transactions were found in this date range.")
-		return
-
 	summary, monthly = summarize_transactions(
-		filtered_transactions,
+		transactions,
 		investment_categories,
 		start_date=start_date,
 		end_date=end_date,
 	)
+	if summary.empty:
+		st.warning("No transactions were found in this date range.")
+		return
 	monthly["Year"] = monthly["Month"].dt.year
 	monthly["Month number"] = monthly["Month"].dt.month
 	monthly["Net after spending & investments"] = (
@@ -395,11 +417,9 @@ def display_income_spending_window(st):
 				st.metric(label, f"{amount:,.2f}{currency}")
 				st.caption(help_text)
 	st.caption(f"Period: {start_date:%d %b %Y} — {end_date:%d %b %Y}")
-	export_transactions = summary.copy()
-	export_transactions["Date"] = export_transactions["Date"].dt.strftime("%Y-%m-%d")
 	st.download_button(
 		"Download filtered transactions",
-		data=export_transactions.to_csv(index=False).encode("utf-8"),
+		data=summary.to_csv(index=False, date_format="%Y-%m-%d").encode("utf-8"),
 		file_name="filtered_transactions.csv",
 		mime="text/csv",
 		width="content",

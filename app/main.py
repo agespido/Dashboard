@@ -24,6 +24,16 @@ from utils.advanced_wealth_charts import (
 CHART_HEIGHT = 390
 
 
+@st.cache_data(ttl=300, max_entries=1, show_spinner=False)
+def _load_wealth_history(csv_path, modified_ns, file_size):
+	return get_csv_to_df(csv_path)
+
+
+@st.cache_data(max_entries=4, show_spinner=False)
+def _cached_forecast_net_worth(history, horizon):
+	return forecast_net_worth(history, horizon=horizon)
+
+
 def _style_wealth_chart(figure, height=CHART_HEIGHT):
 	figure.update_layout(
 		template="plotly_white",
@@ -482,7 +492,7 @@ def display_forecast_window(st, df):
 		)
 
 	try:
-		result = forecast_net_worth(df, horizon=horizon)
+		result = _cached_forecast_net_worth(df[["Date", "Total"]], horizon)
 	except ValueError as error:
 		st.warning(str(error))
 		return
@@ -714,7 +724,12 @@ def main():
 
 	# Load the wealth history from CSV
 	csv_file = Path(__file__).resolve().parent / "database" / "data.csv"
-	df = get_csv_to_df(str(csv_file))
+	csv_stat = csv_file.stat()
+	df = _load_wealth_history(
+		str(csv_file),
+		csv_stat.st_mtime_ns,
+		csv_stat.st_size,
+	)
 
 	# Add a column for the difference between the house value and the mortgage
 	df['Home Equity'] = abs(df['House']) - abs(df['Debt'])
